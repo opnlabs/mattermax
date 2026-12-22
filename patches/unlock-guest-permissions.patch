@@ -177,153 +177,153 @@ index 6ad5ce10239d..a051adbb028e 100644
  
  export default connect(mapStateToProps)(GuestPermissionsTree);
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/__snapshots__/permission_system_scheme_settings.test.tsx.snap b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/__snapshots__/permission_system_scheme_settings.test.tsx.snap
-index 7ea7c3657536..317475eb7ff8 100644
+index 51f0c9ec94bb..0e4c8dea48a8 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/__snapshots__/permission_system_scheme_settings.test.tsx.snap
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/__snapshots__/permission_system_scheme_settings.test.tsx.snap
-@@ -318,7 +318,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_create_private_channel"
+@@ -322,7 +322,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
                        >
                          <div
-@@ -341,7 +341,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_edit_post"
-                       >
-                         <div
-@@ -358,7 +358,6 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_create_private_channel"
                          >
-                           <button
-                             class="edit-post-time-limit-button"
--                            disabled=""
-                             type="button"
-                           >
-                             <i
-@@ -374,7 +373,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_edit_file_attachment"
+                           <div
+@@ -345,7 +345,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
                        >
                          <div
-@@ -397,7 +396,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_delete_post"
-                       >
-                         <div
-@@ -420,7 +419,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_create_post"
-                       >
-                         <div
-@@ -443,7 +442,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_reactions"
-                       >
-                         <div
-@@ -466,7 +465,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_use_channel_mentions"
-                       >
-                         <div
-@@ -8453,7 +8452,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_create_private_channel"
-                       >
-                         <div
-@@ -8476,7 +8475,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_edit_post"
-                       >
-                         <div
-@@ -8493,7 +8492,6 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_edit_post"
                          >
-                           <button
-                             class="edit-post-time-limit-button"
--                            disabled=""
-                             type="button"
+                           <div
+@@ -362,7 +362,6 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
                            >
-                             <i
-@@ -8509,7 +8507,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_edit_file_attachment"
+                             <button
+                               class="edit-post-time-limit-button"
+-                              disabled=""
+                               type="button"
+                             >
+                               <i
+@@ -378,7 +377,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
                        >
                          <div
-@@ -8532,7 +8530,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_delete_post"
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_edit_file_attachment"
+                         >
+                           <div
+@@ -401,7 +400,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
                        >
                          <div
-@@ -8555,7 +8553,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_create_post"
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_delete_post"
+                         >
+                           <div
+@@ -424,7 +423,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
                        >
                          <div
-@@ -8578,7 +8576,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_reactions"
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_create_post"
+                         >
+                           <div
+@@ -447,7 +446,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
                        >
                          <div
-@@ -8601,7 +8599,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
-                       class="permission-group"
-                     >
-                       <div
--                        class="permission-group-row  read-only combined"
-+                        class="permission-group-row  combined"
-                         id="guests-guest_use_channel_mentions"
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_reactions"
+                         >
+                           <div
+@@ -470,7 +469,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
                        >
                          <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_use_channel_mentions"
+                         >
+                           <div
+@@ -8527,7 +8526,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
+                       >
+                         <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_create_private_channel"
+                         >
+                           <div
+@@ -8550,7 +8549,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
+                       >
+                         <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_edit_post"
+                         >
+                           <div
+@@ -8567,7 +8566,6 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                           >
+                             <button
+                               class="edit-post-time-limit-button"
+-                              disabled=""
+                               type="button"
+                             >
+                               <i
+@@ -8583,7 +8581,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
+                       >
+                         <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_edit_file_attachment"
+                         >
+                           <div
+@@ -8606,7 +8604,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
+                       >
+                         <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_delete_post"
+                         >
+                           <div
+@@ -8629,7 +8627,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
+                       >
+                         <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_create_post"
+                         >
+                           <div
+@@ -8652,7 +8650,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
+                       >
+                         <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_reactions"
+                         >
+                           <div
+@@ -8675,7 +8673,7 @@ exports[`components/admin_console/permission_schemes_settings/permission_system_
+                         class="permission-group"
+                       >
+                         <div
+-                          class="permission-group-row  read-only combined"
++                          class="permission-group-row  combined"
+                           id="guests-guest_use_channel_mentions"
+                         >
+                           <div
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.test.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.test.tsx
-index 411b8a2bafa2..20b83dc28830 100644
+index 439f37b0f1fa..e2174a3d2025 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.test.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.test.tsx
 @@ -203,7 +203,7 @@ describe('components/admin_console/permission_schemes_settings/permission_system
@@ -335,8 +335,8 @@ index 411b8a2bafa2..20b83dc28830 100644
          license.GuestAccountsPermissions = 'true';
          editRole = jest.fn().mockImplementation(() => Promise.resolve({data: {}}));
          const ref2 = React.createRef<InstanceType<typeof PermissionSystemSchemeSettings>>();
-@@ -224,6 +224,34 @@ describe('components/admin_console/permission_schemes_settings/permission_system
-         expect(editRole).toHaveBeenCalledTimes(11);
+@@ -248,6 +248,34 @@ describe('components/admin_console/permission_schemes_settings/permission_system
+         }
      });
  
 +    test('should save guest roles without a license', async () => {
@@ -371,7 +371,7 @@ index 411b8a2bafa2..20b83dc28830 100644
          const editRole = jest.fn().mockImplementation(() => Promise.resolve({error: {message: 'test error'}}));
          const ref = React.createRef<InstanceType<typeof PermissionSystemSchemeSettings>>();
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx
-index 77021deb24a9..27d442ec9e56 100644
+index 668142721afd..6af7e01fe0eb 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_system_scheme_settings/permission_system_scheme_settings.tsx
 @@ -295,13 +295,11 @@ export class PermissionSystemSchemeSettings extends React.PureComponent<Props, S
@@ -429,10 +429,10 @@ index 77021deb24a9..27d442ec9e56 100644
                              </AdminPanelTogglable>}
  
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.test.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.test.tsx
-index 19705e16f184..191754810469 100644
+index 745c7ad9b1c1..24f5630d11c2 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.test.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.test.tsx
-@@ -608,6 +608,9 @@ describe('components/admin_console/permission_schemes_settings/permission_team_s
+@@ -615,6 +615,9 @@ describe('components/admin_console/permission_schemes_settings/permission_team_s
          expect(screen.getByTestId('permissions-tree-all_users')).toBeInTheDocument();
          expect(screen.getByTestId('permissions-tree-channel_admin')).toBeInTheDocument();
          expect(screen.getByTestId('permissions-tree-team_admin')).toBeInTheDocument();
@@ -443,7 +443,7 @@ index 19705e16f184..191754810469 100644
  
      test('should set moderated permissions on team/channel admins', () => {
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx
-index 135d11a9d651..cc43a3285aa7 100644
+index 7455a4cfb033..bf1e58dad40c 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_team_scheme_settings/permission_team_scheme_settings.tsx
 @@ -455,11 +455,9 @@ export default class PermissionTeamSchemeSettings extends React.PureComponent<Pr

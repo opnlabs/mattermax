@@ -19,10 +19,10 @@ Mattermax-Patch: unlock-permission-schemes.patch
  10 files changed, 43 insertions(+), 65 deletions(-)
 
 diff --git a/server/channels/api4/channel.go b/server/channels/api4/channel.go
-index 6284a202b1fe..abd5cbe0d768 100644
+index c11a43974ab6..59839161e1e1 100644
 --- a/server/channels/api4/channel.go
 +++ b/server/channels/api4/channel.go
-@@ -3006,11 +3006,6 @@ func updateChannelScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -3153,11 +3153,6 @@ func updateChannelScheme(c *Context, w http.ResponseWriter, r *http.Request) {
  
  	model.AddEventParameterToAuditRec(auditRec, "scheme_id", *schemeID)
  
@@ -34,7 +34,7 @@ index 6284a202b1fe..abd5cbe0d768 100644
  	if !c.App.SessionHasPermissionTo(*c.AppContext.Session(), model.PermissionManageSystem) {
  		c.SetPermissionError(model.PermissionManageSystem)
  		return
-@@ -3143,11 +3138,6 @@ func channelMemberCountsByGroup(c *Context, w http.ResponseWriter, r *http.Reque
+@@ -3293,11 +3288,6 @@ func channelMemberCountsByGroup(c *Context, w http.ResponseWriter, r *http.Reque
  }
  
  func getChannelModerations(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -46,7 +46,7 @@ index 6284a202b1fe..abd5cbe0d768 100644
  	c.RequireChannelId()
  	if c.Err != nil {
  		return
-@@ -3182,11 +3172,6 @@ func getChannelModerations(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -3332,11 +3322,6 @@ func getChannelModerations(c *Context, w http.ResponseWriter, r *http.Request) {
  }
  
  func patchChannelModerations(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -59,10 +59,10 @@ index 6284a202b1fe..abd5cbe0d768 100644
  	if c.Err != nil {
  		return
 diff --git a/server/channels/api4/channel_test.go b/server/channels/api4/channel_test.go
-index 8d337856c24d..f26f2bcef57a 100644
+index 2919db9f9173..7eb26a9f9957 100644
 --- a/server/channels/api4/channel_test.go
 +++ b/server/channels/api4/channel_test.go
-@@ -6986,11 +6986,10 @@ func TestUpdateChannelScheme(t *testing.T) {
+@@ -8034,11 +8034,10 @@ func TestUpdateChannelScheme(t *testing.T) {
  	require.Error(t, err)
  	CheckForbiddenStatus(t, resp)
  
@@ -77,7 +77,7 @@ index 8d337856c24d..f26f2bcef57a 100644
  	th.App.Srv().SetLicense(model.NewTestLicense(""))
  
  	// Test an invalid scheme scope.
-@@ -7153,9 +7152,10 @@ func TestGetChannelModerations(t *testing.T) {
+@@ -8201,9 +8200,10 @@ func TestGetChannelModerations(t *testing.T) {
  	err := th.App.SetPhase2PermissionsMigrationStatus(true)
  	require.NoError(t, err)
  
@@ -91,7 +91,7 @@ index 8d337856c24d..f26f2bcef57a 100644
  	})
  
  	th.App.Srv().SetLicense(model.NewTestLicense())
-@@ -7456,9 +7456,10 @@ func TestPatchChannelModerations(t *testing.T) {
+@@ -8505,9 +8505,10 @@ func TestPatchChannelModerations(t *testing.T) {
  	err := th.App.SetPhase2PermissionsMigrationStatus(true)
  	require.NoError(t, err)
  
@@ -194,10 +194,10 @@ index 85ead0e3ec6d..0bc6aac8ead1 100644
  		// Delete scheme with a Professional SKU license but no explicit 'custom_permissions_schemes' license feature.
  		lic := &model.License{
 diff --git a/server/channels/api4/team.go b/server/channels/api4/team.go
-index 021c3c6dab66..9344fb4c0b45 100644
+index e41190a1214f..4b32b2a894c0 100644
 --- a/server/channels/api4/team.go
 +++ b/server/channels/api4/team.go
-@@ -2079,11 +2079,6 @@ func updateTeamScheme(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -2036,11 +2036,6 @@ func updateTeamScheme(c *Context, w http.ResponseWriter, r *http.Request) {
  	model.AddEventParameterAuditableToAuditRec(auditRec, "scheme_id_patch", &p)
  	defer c.LogAuditRec(auditRec)
  
@@ -210,10 +210,10 @@ index 021c3c6dab66..9344fb4c0b45 100644
  		c.SetPermissionError(model.PermissionSysconsoleWriteUserManagementPermissions)
  		return
 diff --git a/server/channels/api4/team_test.go b/server/channels/api4/team_test.go
-index 10610eaaecbd..57e2eab73609 100644
+index 15a6ccb65204..0282c50aab58 100644
 --- a/server/channels/api4/team_test.go
 +++ b/server/channels/api4/team_test.go
-@@ -5010,11 +5010,10 @@ func TestUpdateTeamScheme(t *testing.T) {
+@@ -4924,11 +4924,10 @@ func TestUpdateTeamScheme(t *testing.T) {
  	require.Error(t, err)
  	CheckForbiddenStatus(t, resp)
  
@@ -252,7 +252,7 @@ index d7881dc9c8f2..151e66987ea2 100644
          const loadSchemes = jest.fn(() =>
              Promise.resolve({data: [], error: {status_code: 501}}),
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx
-index 4aae57563b9d..82cfb37f98b7 100644
+index 0ce9625b7f92..23c602696221 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permission_schemes_settings.tsx
 @@ -18,7 +18,7 @@ import AdminHeader from 'components/widgets/admin_console/admin_header';
@@ -274,10 +274,10 @@ index 4aae57563b9d..82cfb37f98b7 100644
  
          if (hasCustomSchemes) {
 diff --git a/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/channel_details.tsx b/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/channel_details.tsx
-index 552688140820..611123eff484 100644
+index f4c30edd5e9e..0177416e88b6 100644
 --- a/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/channel_details.tsx
 +++ b/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/channel_details.tsx
-@@ -235,9 +235,11 @@ export default class ChannelDetails extends React.PureComponent<ChannelDetailsPr
+@@ -256,9 +256,11 @@ export default class ChannelDetails extends React.PureComponent<ChannelDetailsPr
      componentDidMount() {
          const {channelID, channel, actions} = this.props;
          if (channelID) {
@@ -290,7 +290,7 @@ index 552688140820..611123eff484 100644
                  actions.getChannelModerations(channelID).then(() => this.restrictChannelMentions());
              }
              actions.getChannel(channelID);
-@@ -585,7 +587,7 @@ export default class ChannelDetails extends React.PureComponent<ChannelDetailsPr
+@@ -674,7 +676,7 @@ export default class ChannelDetails extends React.PureComponent<ChannelDetailsPr
  
          if (!(resultWithError && 'error' in resultWithError) && !('error' in patchResult)) {
              const actionsToAwait: any[] = [];
@@ -300,10 +300,10 @@ index 552688140820..611123eff484 100644
              }
              if (isPrivacyChanging) {
 diff --git a/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/index.ts b/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/index.ts
-index d6f6f7cfe5e6..4e1e1c5421eb 100644
+index 3842cf8bd1a3..1d0f86cc5ecc 100644
 --- a/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/index.ts
 +++ b/webapp/channels/src/components/admin_console/team_channel_settings/channel/details/index.ts
-@@ -39,7 +39,7 @@ import {getTeam} from 'mattermost-redux/selectors/entities/teams';
+@@ -41,7 +41,7 @@ import {getTeam} from 'mattermost-redux/selectors/entities/teams';
  import {setNavigationBlocked} from 'actions/admin_actions';
  import {isChannelAccessControlEnabled} from 'selectors/general';
  
@@ -312,7 +312,7 @@ index d6f6f7cfe5e6..4e1e1c5421eb 100644
  
  import type {GlobalState} from 'types/store';
  
-@@ -59,9 +59,6 @@ function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
+@@ -61,9 +61,6 @@ function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
  
      const isLicensed = license?.IsLicensed === 'true';
  
@@ -322,7 +322,7 @@ index d6f6f7cfe5e6..4e1e1c5421eb 100644
      // Channel Groups is only available for Enterprise and above
      const channelGroupsEnabled = isLicensed && isMinimumEnterpriseLicense(license);
  
-@@ -89,7 +86,7 @@ function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
+@@ -97,7 +94,7 @@ function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
          channelPermissions,
          teamScheme,
          guestAccountsEnabled,
@@ -330,4 +330,4 @@ index d6f6f7cfe5e6..4e1e1c5421eb 100644
 +        channelModerationEnabled: true,
          channelGroupsEnabled,
          abacSupported,
-     };
+         channelAttributesEnabled,

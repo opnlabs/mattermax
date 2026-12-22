@@ -142,7 +142,7 @@ index f1ffb0894199..f04e9643b739 100644
              throw new Error('Failed to create admin user');
          }
 diff --git a/server/channels/api4/post_test.go b/server/channels/api4/post_test.go
-index e8204cd5f9e8..dabe44645f07 100644
+index c9a312639f46..8956a8dc8d5d 100644
 --- a/server/channels/api4/post_test.go
 +++ b/server/channels/api4/post_test.go
 @@ -29,6 +29,7 @@ import (
@@ -153,7 +153,7 @@ index e8204cd5f9e8..dabe44645f07 100644
  	"github.com/mattermost/mattermost/server/v8/channels/store"
  	"github.com/mattermost/mattermost/server/v8/channels/store/sqlstore"
  	"github.com/mattermost/mattermost/server/v8/channels/store/storetest/mocks"
-@@ -7867,6 +7868,50 @@ func TestRevealPost(t *testing.T) {
+@@ -8486,6 +8487,50 @@ func TestRevealPost(t *testing.T) {
  	})
  }
  
@@ -205,10 +205,10 @@ index e8204cd5f9e8..dabe44645f07 100644
  	th := SetupEnterprise(t).InitBasic(t)
  
 diff --git a/server/channels/app/post.go b/server/channels/app/post.go
-index c22d037e46a6..76be172f0051 100644
+index 35a709f977f4..c8f450b6702d 100644
 --- a/server/channels/app/post.go
 +++ b/server/channels/app/post.go
-@@ -719,10 +719,6 @@ func (a *App) FillInPostProps(rctx request.CTX, post *model.Post, channel *model
+@@ -776,10 +776,6 @@ func (a *App) FillInPostProps(rctx request.CTX, post *model.Post, channel *model
  	}
  
  	if post.Type == model.PostTypeBurnOnRead {
@@ -220,10 +220,10 @@ index c22d037e46a6..76be172f0051 100644
  			return model.NewAppError("FillInPostProps", "api.post.fill_in_post_props.burn_on_read.config.app_error", nil, "", http.StatusNotImplemented)
  		}
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 94b3ac375829..11f54446dc56 100644
+index 3078f34889b5..79cdad4c65f4 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -594,7 +594,7 @@ func TestGetClientConfig(t *testing.T) {
+@@ -593,7 +593,7 @@ func TestGetClientConfig(t *testing.T) {
  			"",
  			nil,
  			map[string]string{
@@ -233,10 +233,10 @@ index 94b3ac375829..11f54446dc56 100644
  			},
  			nil,
 diff --git a/server/public/model/config.go b/server/public/model/config.go
-index 45a79785e0ec..a5f553bdd10d 100644
+index 02a20bc6f314..9390fb90e44a 100644
 --- a/server/public/model/config.go
 +++ b/server/public/model/config.go
-@@ -1065,7 +1065,7 @@ func (s *ServiceSettings) SetDefaults(isUpdate bool) {
+@@ -1082,7 +1082,7 @@ func (s *ServiceSettings) SetDefaults(isUpdate bool) {
  	}
  
  	if s.EnableBurnOnRead == nil {
@@ -246,10 +246,10 @@ index 45a79785e0ec..a5f553bdd10d 100644
  
  	if s.BurnOnReadDurationSeconds == nil {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 9dc2af4d3e3c..90653059e063 100644
+index 9833d3daf2cb..efa11e5704ee 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -90,7 +90,6 @@ import {
+@@ -87,7 +87,6 @@ import {
  } from './feature_discovery/features';
  import AttributeBasedAccessControlFeatureDiscovery from './feature_discovery/features/attribute_based_access_control';
  import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_translation';
@@ -257,7 +257,7 @@ index 9dc2af4d3e3c..90653059e063 100644
  import IntuneMAMSvg from './feature_discovery/features/images/intune_mam_svg';
  import SessionAttributesFeatureDiscovery from './feature_discovery/features/session_attributes';
  import FeatureFlags, {messages as featureFlagsMessages} from './feature_flags';
-@@ -3683,18 +3682,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3758,18 +3757,6 @@ const AdminDefinition: AdminDefinitionType = {
                              key: 'PostSettings.BurnOnRead',
                              title: defineMessage({id: 'admin.posts.sections.burnOnRead.title', defaultMessage: 'Burn-on-Read Messages'}),
                              description: defineMessage({id: 'admin.posts.sections.burnOnRead.description', defaultMessage: 'Controls for messages that delete automatically a certain time after being read.'}),
@@ -319,10 +319,10 @@ index a6b733073d0a..ad5fbf6bda6d 100644
  
      test('Burn-on-Read section isHidden should return true when feature flag is disabled', () => {
 diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
-index af26a4a43d12..d1ef45444912 100644
+index 0d9df2f4f228..21a47287934f 100644
 --- a/webapp/channels/src/i18n/en.json
 +++ b/webapp/channels/src/i18n/en.json
-@@ -2887,14 +2887,6 @@
+@@ -2647,14 +2647,6 @@
      "defaultMessage": "Option name",
      "description": "Placeholder of the text input used to rename an option value inside the chip's edit menu."
    },

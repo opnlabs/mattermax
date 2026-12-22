@@ -13,7 +13,7 @@ Mattermax-Patch: release-license.patch
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/server/build/release.mk b/server/build/release.mk
-index 4b0dc40f3e9c..ffb071944828 100644
+index 67c825cc8999..860aeb06d268 100644
 --- a/server/build/release.mk
 +++ b/server/build/release.mk
 @@ -224,7 +224,7 @@ ifeq ($(BUILD_ENTERPRISE_READY),true)

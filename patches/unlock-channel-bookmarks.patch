@@ -14,10 +14,10 @@ Mattermax-Patch: unlock-channel-bookmarks.patch
  6 files changed, 87 insertions(+), 97 deletions(-)
 
 diff --git a/server/channels/api4/channel_bookmark.go b/server/channels/api4/channel_bookmark.go
-index 3dcc6dad4a31..5955d98346cd 100644
+index 11e63429803b..b284288437c7 100644
 --- a/server/channels/api4/channel_bookmark.go
 +++ b/server/channels/api4/channel_bookmark.go
-@@ -54,11 +54,6 @@ func (api *API) InitChannelBookmarks() {
+@@ -68,11 +68,6 @@ func (api *API) InitChannelBookmarks() {
  }
  
  func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -29,7 +29,7 @@ index 3dcc6dad4a31..5955d98346cd 100644
  	connectionID := r.Header.Get(model.ConnectionId)
  
  	c.RequireChannelId()
-@@ -150,11 +145,6 @@ func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -164,11 +159,6 @@ func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
  }
  
  func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -41,7 +41,7 @@ index 3dcc6dad4a31..5955d98346cd 100644
  	connectionID := r.Header.Get(model.ConnectionId)
  
  	c.RequireChannelId()
-@@ -273,11 +263,6 @@ func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -287,11 +277,6 @@ func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
  }
  
  func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -53,7 +53,7 @@ index 3dcc6dad4a31..5955d98346cd 100644
  	connectionID := r.Header.Get(model.ConnectionId)
  
  	c.RequireChannelId()
-@@ -379,11 +364,6 @@ func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.R
+@@ -398,11 +383,6 @@ func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.R
  }
  
  func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -65,7 +65,7 @@ index 3dcc6dad4a31..5955d98346cd 100644
  	connectionID := r.Header.Get(model.ConnectionId)
  
  	c.RequireChannelId()
-@@ -485,11 +465,6 @@ func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -504,11 +484,6 @@ func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
  }
  
  func listChannelBookmarksForChannel(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -78,10 +78,10 @@ index 3dcc6dad4a31..5955d98346cd 100644
  	if c.Err != nil {
  		return
 diff --git a/server/channels/api4/channel_bookmark_test.go b/server/channels/api4/channel_bookmark_test.go
-index 39d6dcdd2151..b1a5d656a817 100644
+index 7458ee24b221..ed1738eacfae 100644
 --- a/server/channels/api4/channel_bookmark_test.go
 +++ b/server/channels/api4/channel_bookmark_test.go
-@@ -17,28 +17,59 @@ import (
+@@ -23,28 +23,59 @@ import (
  	"github.com/stretchr/testify/require"
  )
  
@@ -156,7 +156,7 @@ index 39d6dcdd2151..b1a5d656a817 100644
  
  	guest, guestClient := th.CreateGuestAndClient(t)
  
-@@ -284,14 +315,7 @@ func TestEditChannelBookmark(t *testing.T) {
+@@ -290,14 +321,7 @@ func TestEditChannelBookmark(t *testing.T) {
  	err := th.App.SetPhase2PermissionsMigrationStatus(true)
  	require.NoError(t, err)
  
@@ -171,7 +171,7 @@ index 39d6dcdd2151..b1a5d656a817 100644
  
  	guest, guestClient := th.CreateGuestAndClient(t)
  
-@@ -716,14 +740,7 @@ func TestUpdateChannelBookmarkSortOrder(t *testing.T) {
+@@ -722,14 +746,7 @@ func TestUpdateChannelBookmarkSortOrder(t *testing.T) {
  	_ = createBookmark("three", th.BasicPrivateChannel.Id)
  	privateBookmark4 := createBookmark("four", th.BasicPrivateChannel.Id)
  
@@ -186,7 +186,7 @@ index 39d6dcdd2151..b1a5d656a817 100644
  
  	guest, guestClient := th.CreateGuestAndClient(t)
  
-@@ -1102,14 +1119,7 @@ func TestDeleteChannelBookmark(t *testing.T) {
+@@ -1108,14 +1125,7 @@ func TestDeleteChannelBookmark(t *testing.T) {
  
  	th.Context.Session().UserId = th.BasicUser.Id // set the user for the session
  
@@ -201,7 +201,7 @@ index 39d6dcdd2151..b1a5d656a817 100644
  
  	guest, guestClient := th.CreateGuestAndClient(t)
  
-@@ -1472,14 +1482,7 @@ func TestListChannelBookmarksForChannel(t *testing.T) {
+@@ -1478,14 +1488,7 @@ func TestListChannelBookmarksForChannel(t *testing.T) {
  
  	th.Context.Session().UserId = th.BasicUser.Id // set the user for the session
  
@@ -217,10 +217,10 @@ index 39d6dcdd2151..b1a5d656a817 100644
  	guest, guestClient := th.CreateGuestAndClient(t)
  
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
-index cd6f7ef9d33e..3a2a554e0120 100644
+index 64599937212d..ef68a20e38a4 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
-@@ -281,6 +281,18 @@ describe('components/admin_console/permission_schemes_settings/permission_tree',
+@@ -318,6 +318,18 @@ describe('components/admin_console/permission_schemes_settings/permission_tree',
          });
      });
  

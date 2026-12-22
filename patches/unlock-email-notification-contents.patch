@@ -14,23 +14,23 @@ Mattermax-Patch: unlock-email-notification-contents.patch
  create mode 100644 webapp/channels/src/components/admin_console/admin_definition_email_notification_contents.test.tsx
 
 diff --git a/server/channels/app/email/email_batching.go b/server/channels/app/email/email_batching.go
-index 8e31f91648cd..22bd313abbea 100644
+index 5449931af781..f9971892d30f 100644
 --- a/server/channels/app/email/email_batching.go
 +++ b/server/channels/app/email/email_batching.go
-@@ -264,10 +264,7 @@ func (es *Service) sendBatchedEmailNotification(userID string, notifications []*
- 	postsData := make([]*postData, 0 /* len */, len(notifications) /* cap */)
- 	embeddedFiles := make(map[string]io.Reader)
+@@ -258,10 +258,7 @@ func (es *Service) batchedEmailContentsType(notifications []*batchedNotification
+ 		return model.EmailNotificationContentsGeneric
+ 	}
  
--	emailNotificationContentsType := model.EmailNotificationContentsFull
 -	if license := es.license(); license != nil && *license.Features.EmailNotificationContents {
--		emailNotificationContentsType = *es.config().EmailSettings.EmailNotificationContentsType
+-		return *es.config().EmailSettings.EmailNotificationContentsType
 -	}
-+	emailNotificationContentsType := *es.config().EmailSettings.EmailNotificationContentsType
+-	return model.EmailNotificationContentsFull
++	return *es.config().EmailSettings.EmailNotificationContentsType
+ }
  
- 	// check if user has CRT set to ON
- 	appCRT := *es.config().ServiceSettings.CollapsedThreads
+ func (es *Service) sendBatchedEmailNotification(userID string, notifications []*batchedNotification) {
 diff --git a/server/channels/app/notification_email.go b/server/channels/app/notification_email.go
-index bcb6e22f7993..14c5a975e551 100644
+index 44c863d81ce4..5a5e7d506e3f 100644
 --- a/server/channels/app/notification_email.go
 +++ b/server/channels/app/notification_email.go
 @@ -22,10 +22,7 @@ import (
@@ -122,10 +122,10 @@ index 11c692084275..4060a9c6423a 100644
 +	})
 +}
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index eef195a9a624..610ddb89ed74 100644
+index 604c37aec1db..630db55be795 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3212,7 +3212,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3287,7 +3287,6 @@ const AdminDefinition: AdminDefinitionType = {
                                      display_name: defineMessage({id: 'admin.environment.notifications.contents.generic', defaultMessage: 'Send generic description with only sender name'}),
                                  },
                              ],

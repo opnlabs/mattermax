@@ -22,10 +22,10 @@ Mattermax-Patch: unlock-enforce-mfa.patch
  create mode 100644 webapp/channels/src/components/admin_console/admin_definition_mfa.test.tsx
 
 diff --git a/server/channels/api4/user_test.go b/server/channels/api4/user_test.go
-index 20bb9a40949a..4fe784df820d 100644
+index 9c0154951def..1fe9ea4f985e 100644
 --- a/server/channels/api4/user_test.go
 +++ b/server/channels/api4/user_test.go
-@@ -12136,6 +12136,34 @@ func TestMeEndpointsWithMfaEnforced(t *testing.T) {
+@@ -12682,6 +12682,34 @@ func TestMeEndpointsWithMfaEnforced(t *testing.T) {
  	})
  }
  
@@ -61,10 +61,10 @@ index 20bb9a40949a..4fe784df820d 100644
  	th := Setup(t).InitBasic(t)
  
 diff --git a/server/channels/app/authentication.go b/server/channels/app/authentication.go
-index 278ece11ddd8..098fc57a2a9b 100644
+index 4e139e81b36a..9170dade26cd 100644
 --- a/server/channels/app/authentication.go
 +++ b/server/channels/app/authentication.go
-@@ -376,7 +376,7 @@ func (a *App) CheckUserMfa(rctx request.CTX, user *model.User, token string) *mo
+@@ -431,7 +431,7 @@ func (a *App) CheckUserMfa(rctx request.CTX, user *model.User, token string) *mo
  }
  
  func (a *App) MFARequired(rctx request.CTX, method string) *model.AppError {
@@ -74,19 +74,19 @@ index 278ece11ddd8..098fc57a2a9b 100644
  	}
  
 diff --git a/server/config/client.go b/server/config/client.go
-index 10060000c838..01a1fc908e3d 100644
+index 02c9aa987c5c..9f29ad329da7 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -355,7 +355,7 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
+@@ -368,7 +368,7 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
  	props["CustomBrandText"] = *c.TeamSettings.CustomBrandText
  	props["CustomDescriptionText"] = *c.TeamSettings.CustomDescriptionText
  	props["EnableMultifactorAuthentication"] = strconv.FormatBool(*c.ServiceSettings.EnableMultifactorAuthentication)
 -	props["EnforceMultifactorAuthentication"] = "false"
 +	props["EnforceMultifactorAuthentication"] = strconv.FormatBool(*c.ServiceSettings.EnforceMultifactorAuthentication)
+ 	// The login page reads this to decide whether to offer guest magic link sign-in.
  	props["EnableGuestAccounts"] = strconv.FormatBool(*c.GuestAccountsSettings.Enable)
- 	props["HideGuestTags"] = strconv.FormatBool(*c.GuestAccountsSettings.HideTags)
- 	props["GuestAccountsEnforceMultifactorAuthentication"] = strconv.FormatBool(*c.GuestAccountsSettings.EnforceMultifactorAuthentication)
-@@ -381,10 +381,6 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
+ 	props["EnableGuestMagicLink"] = strconv.FormatBool(*c.GuestAccountsSettings.EnableGuestMagicLink)
+@@ -392,10 +392,6 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
  			props["CustomTermsOfServiceReAcceptancePeriod"] = strconv.FormatInt(int64(*c.SupportSettings.CustomTermsOfServiceReAcceptancePeriod), 10)
  		}
  
@@ -98,10 +98,10 @@ index 10060000c838..01a1fc908e3d 100644
  			// MM-48727: enable SSO options for free cloud - not in self hosted
  			*license.Features.GoogleOAuth = true
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index c546f51856f8..36e504b27fee 100644
+index 6c391f4bbf9b..7df8103c3be5 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -179,6 +179,20 @@ func TestGetClientConfig(t *testing.T) {
+@@ -178,6 +178,20 @@ func TestGetClientConfig(t *testing.T) {
  			},
  			nil,
  		},
@@ -123,10 +123,10 @@ index c546f51856f8..36e504b27fee 100644
  			"licensed for enforcement",
  			&model.Config{
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 1b50603b2a93..7942f09f71dd 100644
+index 4ce7344df64d..3657fd776612 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -4509,7 +4509,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -4600,7 +4600,6 @@ const AdminDefinition: AdminDefinitionType = {
                                      </ExternalLink>
                                  ),
                              },

@@ -65,10 +65,10 @@ index 000000000000..e9e60fcd29af
 +	}
 +}
 diff --git a/server/channels/app/post.go b/server/channels/app/post.go
-index becdef96d86b..c22d037e46a6 100644
+index a77a21367b4b..35a709f977f4 100644
 --- a/server/channels/app/post.go
 +++ b/server/channels/app/post.go
-@@ -242,6 +242,10 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
+@@ -267,6 +267,10 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
  
  	silentRequested := flags.SilentNotification
  
@@ -79,7 +79,7 @@ index becdef96d86b..c22d037e46a6 100644
  	post.SanitizeProps()
  
  	var pchan chan store.StoreResult[*model.PostList]
-@@ -339,6 +343,11 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
+@@ -364,6 +368,11 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
  		if flags.WebhookDisplayName != "" {
  			post.AddProp(model.PostPropsWebhookDisplayName, flags.WebhookDisplayName)
  		}
@@ -92,7 +92,7 @@ index becdef96d86b..c22d037e46a6 100644
  
  	// Strip mm_blocks_actions from posts that are neither bot-authored nor
 diff --git a/server/channels/app/post_test.go b/server/channels/app/post_test.go
-index 84b04edade60..b0a62ed24e4b 100644
+index 4f6f65168df8..b7fdee0a4e1e 100644
 --- a/server/channels/app/post_test.go
 +++ b/server/channels/app/post_test.go
 @@ -1903,15 +1903,11 @@ func TestCreatePost(t *testing.T) {

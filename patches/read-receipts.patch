@@ -52,10 +52,10 @@ Mattermax-Patch: read-receipts.patch
  create mode 100644 webapp/channels/src/components/user_settings/display/read_receipts/read_receipts.tsx
 
 diff --git a/server/channels/api4/api.go b/server/channels/api4/api.go
-index ee2ee79d9521..0010bee21aba 100644
+index 421aace774cc..aac68e02f1a5 100644
 --- a/server/channels/api4/api.go
 +++ b/server/channels/api4/api.go
-@@ -423,6 +423,7 @@ func Init(srv *app.Server) (*API, error) {
+@@ -415,6 +415,7 @@ func Init(srv *app.Server) (*API, error) {
  	api.InitAuditLogging()
  	api.InitAccessControlPolicy()
  	api.InitContentFlagging()
@@ -496,10 +496,10 @@ index 000000000000..10c086892a86
 +	})
 +}
 diff --git a/server/channels/app/channel.go b/server/channels/app/channel.go
-index c58748b17638..a32191dd24cd 100644
+index cfb8abb0f4f9..b62f83be77ce 100644
 --- a/server/channels/app/channel.go
 +++ b/server/channels/app/channel.go
-@@ -3705,6 +3705,7 @@ func (a *App) MarkAllDirectAndGroupMessagesViewed(rctx request.CTX, userID strin
+@@ -3949,6 +3949,7 @@ func (a *App) MarkAllDirectAndGroupMessagesViewed(rctx request.CTX, userID strin
  				return nil, model.NewAppError("MarkAllDirectAndGroupMessagesViewed", "app.channel.update_last_viewed_at.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
  			}
  		}
@@ -507,7 +507,7 @@ index c58748b17638..a32191dd24cd 100644
  
  		if *a.Config().ServiceSettings.EnableChannelViewedMessages {
  			message := model.NewWebSocketEvent(model.WebsocketEventMultipleChannelsViewed, "", "", userID, nil, "")
-@@ -3768,6 +3769,7 @@ func (a *App) MarkChannelsAsViewed(rctx request.CTX, channelIDs []string, userID
+@@ -4012,6 +4013,7 @@ func (a *App) MarkChannelsAsViewed(rctx request.CTX, channelIDs []string, userID
  			return nil, model.NewAppError("MarkChannelsAsViewed", "app.channel.update_last_viewed_at.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
  		}
  	}
@@ -708,10 +708,10 @@ index 000000000000..1c3f2c031f78
 +	return nil
 +}
 diff --git a/server/config/client.go b/server/config/client.go
-index b28175ce11e7..99257feb3a4e 100644
+index 2aa1917b2666..168c06f8779b 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -18,6 +18,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -59,6 +59,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  
  	props["EnableCustomUserStatuses"] = strconv.FormatBool(*c.TeamSettings.EnableCustomUserStatuses)
  	props["EnableLastActiveTime"] = strconv.FormatBool(*c.TeamSettings.EnableLastActiveTime)
@@ -720,10 +720,10 @@ index b28175ce11e7..99257feb3a4e 100644
  	props["RestrictDirectMessage"] = *c.TeamSettings.RestrictDirectMessage
  	props["TeammateNameDisplay"] = *c.TeamSettings.TeammateNameDisplay
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index a6bdc1515b6f..ce739071a093 100644
+index 1d9fc50b8bfe..5ddb5f33a42a 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -51,6 +51,30 @@ func TestGetClientConfig(t *testing.T) {
+@@ -50,6 +50,30 @@ func TestGetClientConfig(t *testing.T) {
  			},
  			nil,
  		},
@@ -755,18 +755,18 @@ index a6bdc1515b6f..ce739071a093 100644
  			"unlicensed announcement banner",
  			&model.Config{
 diff --git a/server/public/model/config.go b/server/public/model/config.go
-index b8aaf05aea0a..45a79785e0ec 100644
+index 8689d1ddc29b..02a20bc6f314 100644
 --- a/server/public/model/config.go
 +++ b/server/public/model/config.go
-@@ -2659,6 +2659,7 @@ type TeamSettings struct {
+@@ -2706,6 +2706,7 @@ type TeamSettings struct {
  	CustomDescriptionText           *string `access:"site_customization"`
  	RestrictDirectMessage           *string `access:"site_users_and_teams"`
  	EnableLastActiveTime            *bool   `access:"site_users_and_teams"`
 +	EnableReadReceipts              *bool   `access:"site_users_and_teams"`
  	// In seconds.
  	UserStatusAwayTimeout               *int64   `access:"site_users_and_teams"`
- 	MaxChannelsPerTeam                  *int64   `access:"site_users_and_teams"`
-@@ -2706,6 +2707,10 @@ func (s *TeamSettings) SetDefaults() {
+ 	MaxChannelsPerTeam                  *int64   `access:"site_users_and_teams"` // 0 means no limit
+@@ -2753,6 +2754,10 @@ func (s *TeamSettings) SetDefaults() {
  		s.EnableLastActiveTime = new(true)
  	}
  
@@ -924,10 +924,10 @@ index 000000000000..a28d706ef904
 +	}
 +}
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 5098766bf0bb..e0967faef5ec 100644
+index a8112a28d7e4..66c4e4619faf 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3133,6 +3133,13 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3208,6 +3208,13 @@ const AdminDefinition: AdminDefinitionType = {
                              help_text: defineMessage({id: 'admin.team.lastActiveTimeDescription', defaultMessage: 'When enabled, last active time allows users to see when someone was last online.'}),
                              isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.USERS_AND_TEAMS)),
                          },
@@ -1022,10 +1022,10 @@ index 000000000000..be3c4cb9a596
 +    });
 +});
 diff --git a/webapp/channels/src/components/post/post_component.tsx b/webapp/channels/src/components/post/post_component.tsx
-index 5f564e33b89f..53a4c5cd0b2e 100644
+index 79f53bb80658..1172288d013d 100644
 --- a/webapp/channels/src/components/post/post_component.tsx
 +++ b/webapp/channels/src/components/post/post_component.tsx
-@@ -39,6 +39,7 @@ import PostMessageContainer from 'components/post_view/post_message_view';
+@@ -40,6 +40,7 @@ import PostMessageContainer from 'components/post_view/post_message_view';
  import PostPreHeader from 'components/post_view/post_pre_header';
  import PostTime from 'components/post_view/post_time';
  import ReactionList from 'components/post_view/reaction_list';
@@ -1033,7 +1033,7 @@ index 5f564e33b89f..53a4c5cd0b2e 100644
  import RedactedFilesPlaceholder from 'components/post_view/redacted_files_placeholder';
  import ThreadFooter from 'components/threading/channel_threads/thread_footer';
  import type {Props as TimestampProps} from 'components/timestamp/timestamp';
-@@ -946,6 +947,10 @@ function PostComponent(props: Props) {
+@@ -954,6 +955,10 @@ function PostComponent(props: Props) {
                                  )}
                                  {showReactions && <ReactionList post={post}/>}
                              </div>
@@ -1045,18 +1045,18 @@ index 5f564e33b89f..53a4c5cd0b2e 100644
                          </div>
                      </div>
 diff --git a/webapp/channels/src/components/post_view/post_view.tsx b/webapp/channels/src/components/post_view/post_view.tsx
-index a44b553bbe22..a810cf1f7f1b 100644
+index e2396458d09b..86b6cf64c35e 100644
 --- a/webapp/channels/src/components/post_view/post_view.tsx
 +++ b/webapp/channels/src/components/post_view/post_view.tsx
-@@ -4,6 +4,7 @@
- import React from 'react';
+@@ -5,6 +5,7 @@ import React from 'react';
  
+ import MissingRequiredAttributesNotice from 'components/channel_attributes/missing_required_attributes_notice';
  import LoadingScreen from 'components/loading_screen';
 +import ReadReceiptsSync from 'components/read_receipts/read_receipts_sync';
  
  import {Preferences} from 'utils/constants';
  
-@@ -100,6 +101,7 @@ export default class PostView extends React.PureComponent<Props, State> {
+@@ -102,6 +103,7 @@ export default class PostView extends React.PureComponent<Props, State> {
                      toggleShouldStartFromBottomWhenUnread={this.toggleShouldStartFromBottomWhenUnread}
                      focusedPostId={this.props.focusedPostId}
                  />
@@ -2226,10 +2226,10 @@ index 000000000000..f723eda9c7a3
 +
 +export default ReadReceipts;
 diff --git a/webapp/channels/src/components/user_settings/display/user_settings_display.tsx b/webapp/channels/src/components/user_settings/display/user_settings_display.tsx
-index d8f5128fe643..01b1056209d4 100644
+index edc3faff76fb..ab843472707f 100644
 --- a/webapp/channels/src/components/user_settings/display/user_settings_display.tsx
 +++ b/webapp/channels/src/components/user_settings/display/user_settings_display.tsx
-@@ -27,6 +27,7 @@ import {a11yFocus} from 'utils/utils';
+@@ -28,6 +28,7 @@ import {a11yFocus} from 'utils/utils';
  
  import ManageLanguages from './manage_languages';
  import ManageTimezones from './manage_timezones';
@@ -2237,7 +2237,7 @@ index d8f5128fe643..01b1056209d4 100644
  import RenderEmoticonsAsEmoji from './render_emoticons_as_emoji';
  
  import SettingDesktopHeader from '../headers/setting_desktop_header';
-@@ -1193,6 +1194,12 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
+@@ -1235,6 +1236,12 @@ export default class UserSettingsDisplay extends React.PureComponent<Props, Stat
                      {teammateNameDisplaySection}
                      {availabilityStatusOnPostsSection}
                      {lastActiveSection}
@@ -2251,10 +2251,10 @@ index d8f5128fe643..01b1056209d4 100644
                      {linkPreviewSection}
                      {collapseSection}
 diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
-index 1ff2423fe7d0..eb81ec9cf0c0 100644
+index 45181b805653..5b567e2a43d9 100644
 --- a/webapp/channels/src/i18n/en.json
 +++ b/webapp/channels/src/i18n/en.json
-@@ -16931,6 +16931,14 @@
+@@ -17491,6 +17491,14 @@
      "defaultMessage": "Enable Open Server: ",
      "description": "Admin console boolean setting name under Authentication > Signup; 'Open Server' means anyone can sign up without an invitation. Trailing space is intentional."
    },
@@ -2269,7 +2269,7 @@ index 1ff2423fe7d0..eb81ec9cf0c0 100644
    "admin.team.refreshPostStatsRunTimeDescription": {
      "defaultMessage": "Set the server time for updating the user post statistics, including each user's total post count and the timestamp of their most recent post. Must be a 24-hour time stamp in the form HH:MM based on the local time of the server.",
      "description": "Admin console help text for the 'User Statistics Update Time' text setting; explains the required HH:MM 24-hour format."
-@@ -28031,6 +28039,18 @@
+@@ -29515,6 +29523,18 @@
      "defaultMessage": "Action failed to execute",
      "description": "Error shown when the action behind an interactive message-attachment button (from an integration) fails to run."
    },
@@ -2288,7 +2288,7 @@ index 1ff2423fe7d0..eb81ec9cf0c0 100644
    "post.redacted_files.subtitle": {
      "defaultMessage": "Access to files is restricted based on attributes",
      "description": "Explanatory subtitle of the placeholder shown instead of file attachments the user is not permitted to see under attribute-based access control."
-@@ -32815,6 +32835,14 @@
+@@ -34479,6 +34499,14 @@
      "defaultMessage": "Select how you prefer time displayed.",
      "description": "Help text for the Clock Display setting asking the preferred time format."
    },
@@ -2304,7 +2304,7 @@ index 1ff2423fe7d0..eb81ec9cf0c0 100644
      "defaultMessage": "When enabled, text emoticons in messages will automatically be rendered as emojis (For example :D as 😄)",
      "description": "Help text for the emoticon rendering setting; ':D' is a literal text emoticon example converted to an emoji."
 diff --git a/webapp/platform/types/src/config.ts b/webapp/platform/types/src/config.ts
-index 1e1b5d2b1922..765599c2a348 100644
+index e872b8905e08..11a6444a8027 100644
 --- a/webapp/platform/types/src/config.ts
 +++ b/webapp/platform/types/src/config.ts
 @@ -62,6 +62,7 @@ export type ClientConfig = {
@@ -2315,7 +2315,7 @@ index 1e1b5d2b1922..765599c2a348 100644
      EnableChannelCategorySorting: string;
      EnableTimedDND: string;
      EnableCrossTeamSearch: 'true' | 'false';
-@@ -478,6 +479,7 @@ export type TeamSettings = {
+@@ -480,6 +481,7 @@ export type TeamSettings = {
      ExperimentalPrimaryTeam: string;
      ExperimentalDefaultChannels: string[];
      EnableLastActiveTime: boolean;

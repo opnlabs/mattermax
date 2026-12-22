@@ -15,10 +15,10 @@ Mattermax-Patch: unlock-lock-profile-fields.patch
  7 files changed, 6 insertions(+), 42 deletions(-)
 
 diff --git a/server/channels/api4/team_test.go b/server/channels/api4/team_test.go
-index 7ce0808f500f..457dea43165b 100644
+index 4ce38df8f9d8..81171f2c0509 100644
 --- a/server/channels/api4/team_test.go
 +++ b/server/channels/api4/team_test.go
-@@ -4415,6 +4415,7 @@ func TestLocalInviteUsersToTeamDeactivatedUser(t *testing.T) {
+@@ -4329,6 +4329,7 @@ func TestLocalInviteUsersToTeamDeactivatedUser(t *testing.T) {
  func TestInviteUsersToTeamWithProfiles(t *testing.T) {
  	mainHelper.Parallel(t)
  	th := Setup(t).InitBasic(t)
@@ -26,7 +26,7 @@ index 7ce0808f500f..457dea43165b 100644
  
  	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.EnableEmailInvitations = true })
  
-@@ -4452,17 +4453,6 @@ func TestInviteUsersToTeamWithProfiles(t *testing.T) {
+@@ -4366,17 +4367,6 @@ func TestInviteUsersToTeamWithProfiles(t *testing.T) {
  		return nil
  	}
  
@@ -45,10 +45,10 @@ index 7ce0808f500f..457dea43165b 100644
  		_, resp, err := th.Client.InviteMembersToTeamGracefully(context.Background(), th.BasicTeam.Id, newInvite())
  		require.Error(t, err)
 diff --git a/server/channels/api4/user_test.go b/server/channels/api4/user_test.go
-index 4fe784df820d..b47e27218601 100644
+index 1fe9ea4f985e..1ef596a42539 100644
 --- a/server/channels/api4/user_test.go
 +++ b/server/channels/api4/user_test.go
-@@ -10668,6 +10668,7 @@ func TestSetProfileImageWithProviderAttributes(t *testing.T) {
+@@ -11096,6 +11096,7 @@ func TestSetProfileImageWithProviderAttributes(t *testing.T) {
  func TestLockProfileFieldsForEmailUsers(t *testing.T) {
  	mainHelper.Parallel(t)
  	th := Setup(t).InitBasic(t)
@@ -56,7 +56,7 @@ index 4fe784df820d..b47e27218601 100644
  
  	setLock := func(value string) {
  		th.App.UpdateConfig(func(cfg *model.Config) {
-@@ -10696,21 +10697,6 @@ func TestLockProfileFieldsForEmailUsers(t *testing.T) {
+@@ -11124,21 +11125,6 @@ func TestLockProfileFieldsForEmailUsers(t *testing.T) {
  		require.NoError(t, err)
  	})
  
@@ -79,10 +79,10 @@ index 4fe784df820d..b47e27218601 100644
  		setLock(model.TeamSettingsLockProfileFieldsNameAndUsername)
  		setNames("First", "Last")
 diff --git a/server/channels/app/team.go b/server/channels/app/team.go
-index c6eaaac76adb..febe2371b0d9 100644
+index 2cae2965b479..f92d645f9658 100644
 --- a/server/channels/app/team.go
 +++ b/server/channels/app/team.go
-@@ -1656,10 +1656,6 @@ func (a *App) validateAndNormalizeMemberInviteProfiles(memberInvite *model.Membe
+@@ -1591,10 +1591,6 @@ func (a *App) validateAndNormalizeMemberInviteProfiles(memberInvite *model.Membe
  		return nil
  	}
  
@@ -94,10 +94,10 @@ index c6eaaac76adb..febe2371b0d9 100644
  		return model.NewAppError("InviteNewUsersToTeamGracefully", "api.team.invite_members.profiles_disabled.app_error", nil, "", http.StatusBadRequest)
  	}
 diff --git a/server/channels/app/user.go b/server/channels/app/user.go
-index 09e5591b86c4..fc5cbe9afd3b 100644
+index 1c4e30354189..e34a1a72e743 100644
 --- a/server/channels/app/user.go
 +++ b/server/channels/app/user.go
-@@ -1419,11 +1419,9 @@ func (a *App) CheckProviderAttributes(rctx request.CTX, user *model.User, patch
+@@ -1437,11 +1437,9 @@ func (a *App) CheckProviderAttributes(rctx request.CTX, user *model.User, patch
  
  // CheckLockedProfileFields returns the name of the first profile field in the patch that
  // conflicts with TeamSettings.LockProfileFieldsForEmailUsers, or "" when there is no conflict.
@@ -110,7 +110,7 @@ index 09e5591b86c4..fc5cbe9afd3b 100644
  		user.AuthService != "" {
  		return ""
  	}
-@@ -1463,7 +1461,6 @@ func (a *App) CheckLockedProfileFields(session model.Session, user *model.User,
+@@ -1481,7 +1479,6 @@ func (a *App) CheckLockedProfileFields(session model.Session, user *model.User,
  // edit_other_users permission.
  func (a *App) IsProfileImageLockedForUser(session model.Session, user *model.User) bool {
  	return !a.SessionHasPermissionTo(session, model.PermissionEditOtherUsers) &&
@@ -119,10 +119,10 @@ index 09e5591b86c4..fc5cbe9afd3b 100644
  		*a.Config().TeamSettings.LockProfileFieldsForEmailUsers == model.TeamSettingsLockProfileFieldsAll
  }
 diff --git a/server/config/client.go b/server/config/client.go
-index 01a1fc908e3d..842f04552728 100644
+index 9f29ad329da7..f761619dfdac 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -23,7 +23,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -64,7 +64,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["RestrictDirectMessage"] = *c.TeamSettings.RestrictDirectMessage
  	props["TeammateNameDisplay"] = *c.TeamSettings.TeammateNameDisplay
  	props["LockTeammateNameDisplay"] = strconv.FormatBool(*c.TeamSettings.LockTeammateNameDisplay)
@@ -131,7 +131,7 @@ index 01a1fc908e3d..842f04552728 100644
  	props["ExperimentalPrimaryTeam"] = *c.TeamSettings.ExperimentalPrimaryTeam
  	props["EnableJoinLeaveMessageByDefault"] = strconv.FormatBool(*c.TeamSettings.EnableJoinLeaveMessageByDefault)
  	props["EnableChannelCategorySorting"] = strconv.FormatBool(*c.TeamSettings.EnableChannelCategorySorting)
-@@ -224,10 +224,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -264,10 +264,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  			props["DataRetentionFileRetentionHours"] = strconv.FormatInt(int64(c.DataRetentionSettings.GetFileRetentionHours()), 10)
  		}
  
@@ -143,10 +143,10 @@ index 01a1fc908e3d..842f04552728 100644
  			props["MobileEnableSecureFilePreview"] = strconv.FormatBool(*c.NativeAppSettings.MobileEnableSecureFilePreview)
  			props["MobileAllowPdfLinkNavigation"] = strconv.FormatBool(*c.NativeAppSettings.MobileAllowPdfLinkNavigation)
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 36e504b27fee..ddf7720b4608 100644
+index 7df8103c3be5..017f2f1ee49d 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -1038,8 +1038,8 @@ func TestGenerateClientConfigLockProfileFieldsForEmailUsers(t *testing.T) {
+@@ -985,8 +985,8 @@ func TestGenerateClientConfigLockProfileFieldsForEmailUsers(t *testing.T) {
  		license  *model.License
  		expected string
  	}{
@@ -158,10 +158,10 @@ index 36e504b27fee..ddf7720b4608 100644
  	} {
  		t.Run(name, func(t *testing.T) {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 7942f09f71dd..bc1221512075 100644
+index 3657fd776612..4f62f52d401b 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3047,7 +3047,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3122,7 +3122,6 @@ const AdminDefinition: AdminDefinitionType = {
                                      display_name: defineMessage({id: 'admin.team.lockProfileFields.all', defaultMessage: 'Lock entire profile'}),
                                  },
                              ],

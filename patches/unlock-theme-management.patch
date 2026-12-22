@@ -12,10 +12,10 @@ Mattermax-Patch: unlock-theme-management.patch
  4 files changed, 38 insertions(+), 31 deletions(-)
 
 diff --git a/server/config/client.go b/server/config/client.go
-index 787abc9da56e..b28175ce11e7 100644
+index 12cd3df99276..2aa1917b2666 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -131,10 +131,10 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -172,10 +172,10 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["BannerColor"] = *c.AnnouncementSettings.BannerColor
  	props["BannerTextColor"] = *c.AnnouncementSettings.BannerTextColor
  	props["AllowBannerDismissal"] = strconv.FormatBool(*c.AnnouncementSettings.AllowBannerDismissal)
@@ -30,7 +30,7 @@ index 787abc9da56e..b28175ce11e7 100644
  	props["DataRetentionEnableMessageDeletion"] = "false"
  	props["DataRetentionMessageRetentionHours"] = "0"
  	props["DataRetentionEnableFileDeletion"] = "false"
-@@ -211,13 +211,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -251,13 +251,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  			props["EnableNotificationMetrics"] = strconv.FormatBool(*c.MetricsSettings.EnableNotificationMetrics)
  		}
  
@@ -45,10 +45,10 @@ index 787abc9da56e..b28175ce11e7 100644
  			props["DataRetentionEnableMessageDeletion"] = strconv.FormatBool(*c.DataRetentionSettings.EnableMessageDeletion)
  			props["DataRetentionMessageRetentionHours"] = strconv.FormatInt(int64(c.DataRetentionSettings.GetMessageRetentionHours()), 10)
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 823541754de7..a6bdc1515b6f 100644
+index 61e950f870f1..1d9fc50b8bfe 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -30,7 +30,6 @@ func TestGetClientConfig(t *testing.T) {
+@@ -29,7 +29,6 @@ func TestGetClientConfig(t *testing.T) {
  					EmailNotificationContentsType: model.NewPointer(model.EmailNotificationContentsFull),
  				},
  				ThemeSettings: model.ThemeSettings{
@@ -56,7 +56,7 @@ index 823541754de7..a6bdc1515b6f 100644
  					AllowCustomThemes: new(false),
  				},
  				ServiceSettings: model.ServiceSettings{
-@@ -44,7 +43,7 @@ func TestGetClientConfig(t *testing.T) {
+@@ -43,7 +42,7 @@ func TestGetClientConfig(t *testing.T) {
  			map[string]string{
  				"DiagnosticId":                     "",
  				"EmailNotificationContentsType":    "full",
@@ -65,7 +65,7 @@ index 823541754de7..a6bdc1515b6f 100644
  				"EnforceMultifactorAuthentication": "false",
  				"WebsocketURL":                     "ws://mattermost.example.com:8065",
  				"WebsocketPort":                    "80",
-@@ -74,6 +73,26 @@ func TestGetClientConfig(t *testing.T) {
+@@ -73,6 +72,26 @@ func TestGetClientConfig(t *testing.T) {
  			},
  			nil,
  		},
@@ -92,7 +92,7 @@ index 823541754de7..a6bdc1515b6f 100644
  		{
  			"licensed, but not for theme management",
  			&model.Config{
-@@ -81,7 +100,6 @@ func TestGetClientConfig(t *testing.T) {
+@@ -80,7 +99,6 @@ func TestGetClientConfig(t *testing.T) {
  					EmailNotificationContentsType: model.NewPointer(model.EmailNotificationContentsFull),
  				},
  				ThemeSettings: model.ThemeSettings{
@@ -100,7 +100,7 @@ index 823541754de7..a6bdc1515b6f 100644
  					AllowCustomThemes: new(false),
  				},
  			},
-@@ -94,7 +112,7 @@ func TestGetClientConfig(t *testing.T) {
+@@ -93,7 +111,7 @@ func TestGetClientConfig(t *testing.T) {
  			map[string]string{
  				"DiagnosticId":                  "tag1",
  				"EmailNotificationContentsType": "full",
@@ -110,10 +110,10 @@ index 823541754de7..a6bdc1515b6f 100644
  			nil,
  		},
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 8bcf7a1398f2..5098766bf0bb 100644
+index 110bac3a7563..a8112a28d7e4 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -2700,10 +2700,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -2775,10 +2775,6 @@ const AdminDefinition: AdminDefinitionType = {
                              label: defineMessage({id: 'admin.customization.enableThemeSelectionTitle', defaultMessage: 'Enable Theme Selection:'}),
                              help_text: defineMessage({id: 'admin.customization.enableThemeSelectionDesc', defaultMessage: 'Enables the **Display > Theme** tab in Settings so users can select their theme.'}),
                              help_text_markdown: true,
@@ -124,7 +124,7 @@ index 8bcf7a1398f2..5098766bf0bb 100644
                              isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.CUSTOMIZATION)),
                          },
                          {
-@@ -2712,10 +2708,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -2787,10 +2783,6 @@ const AdminDefinition: AdminDefinitionType = {
                              label: defineMessage({id: 'admin.customization.allowCustomThemesTitle', defaultMessage: 'Allow Custom Themes:'}),
                              help_text: defineMessage({id: 'admin.customization.allowCustomThemesDesc', defaultMessage: 'Enables the **Display > Theme > Custom Theme** section in Settings.'}),
                              help_text_markdown: true,
@@ -135,7 +135,7 @@ index 8bcf7a1398f2..5098766bf0bb 100644
                              isDisabled: it.any(
                                  it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.CUSTOMIZATION)),
                                  it.stateIsFalse('ThemeSettings.EnableThemeSelection'),
-@@ -2729,10 +2721,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -2804,10 +2796,6 @@ const AdminDefinition: AdminDefinitionType = {
                              help_text: defineMessage({id: 'admin.customization.allowedThemesDesc', defaultMessage: 'Restrict the themes users can select in **Display > Theme** to a comma-separated list of theme names. Valid names are `denim`, `sapphire`, `quartz`, `indigo`, and `onyx`. Leave this field blank to allow all themes.'}),
                              help_text_markdown: true,
                              placeholder: defineMessage({id: 'admin.customization.allowedThemesPlaceholder', defaultMessage: 'E.g.: "denim,onyx"'}),
@@ -146,7 +146,7 @@ index 8bcf7a1398f2..5098766bf0bb 100644
                              isDisabled: it.any(
                                  it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.CUSTOMIZATION)),
                                  it.stateIsFalse('ThemeSettings.EnableThemeSelection'),
-@@ -2766,10 +2754,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -2841,10 +2829,6 @@ const AdminDefinition: AdminDefinitionType = {
                                      display_name: defineMessage({id: 'admin.customization.defaultTheme.options.onyx', defaultMessage: 'Onyx'}),
                                  },
                              ],

@@ -16,10 +16,10 @@ Mattermax-Patch: unlock-channel-banners.patch
  8 files changed, 64 insertions(+), 49 deletions(-)
 
 diff --git a/server/channels/api4/channel.go b/server/channels/api4/channel.go
-index 457bdeb0bb96..1a2a50a92d26 100644
+index 6914d8bdbe8e..41dd2089c15d 100644
 --- a/server/channels/api4/channel.go
 +++ b/server/channels/api4/channel.go
-@@ -3396,10 +3396,6 @@ func convertGroupMessageToChannel(c *Context, w http.ResponseWriter, r *http.Req
+@@ -3553,10 +3553,6 @@ func convertGroupMessageToChannel(c *Context, w http.ResponseWriter, r *http.Req
  }
  
  func canEditChannelBanner(c *Context, originalChannel *model.Channel) {
@@ -31,10 +31,10 @@ index 457bdeb0bb96..1a2a50a92d26 100644
  	case model.ChannelTypePrivate:
  		if ok, _ := c.App.SessionHasPermissionToChannel(c.AppContext, *c.AppContext.Session(), c.Params.ChannelId, model.PermissionManagePrivateChannelBanner); !ok {
 diff --git a/server/channels/api4/channel_test.go b/server/channels/api4/channel_test.go
-index 062cef7da69d..de22ebdc969e 100644
+index 54e84ed6f0df..add3d4ce3af5 100644
 --- a/server/channels/api4/channel_test.go
 +++ b/server/channels/api4/channel_test.go
-@@ -1572,7 +1572,7 @@ func TestPatchChannel(t *testing.T) {
+@@ -2144,7 +2144,7 @@ func TestPatchChannel(t *testing.T) {
  		require.Equal(t, "", cleared.DefaultCategoryName)
  	})
  
@@ -43,7 +43,7 @@ index 062cef7da69d..de22ebdc969e 100644
  		_, err := client.Logout(context.Background())
  		require.NoError(t, err)
  		th.LoginBasic(t)
-@@ -1582,11 +1582,12 @@ func TestPatchChannel(t *testing.T) {
+@@ -2154,11 +2154,12 @@ func TestPatchChannel(t *testing.T) {
  		channel := &model.Channel{
  			DisplayName: GenerateTestChannelName(),
  			Name:        GenerateTestChannelName(),
@@ -57,7 +57,7 @@ index 062cef7da69d..de22ebdc969e 100644
  
  		patch := &model.ChannelPatch{
  			BannerInfo: &model.ChannelBannerInfo{
-@@ -1596,13 +1597,26 @@ func TestPatchChannel(t *testing.T) {
+@@ -2168,13 +2169,26 @@ func TestPatchChannel(t *testing.T) {
  			},
  		}
  
@@ -87,7 +87,7 @@ index 062cef7da69d..de22ebdc969e 100644
  		_, err := client.Logout(context.Background())
  		require.NoError(t, err)
  		th.LoginBasic(t)
-@@ -1630,9 +1644,9 @@ func TestPatchChannel(t *testing.T) {
+@@ -2202,9 +2216,9 @@ func TestPatchChannel(t *testing.T) {
  		}
  
  		patchedChannel, resp, err := client.PatchChannel(context.Background(), channel.Id, patch)
@@ -100,7 +100,7 @@ index 062cef7da69d..de22ebdc969e 100644
  	})
  
  	t.Run("Should be able to configure channel banner on a channel", func(t *testing.T) {
-@@ -2208,30 +2222,29 @@ func TestCanEditChannelBanner(t *testing.T) {
+@@ -2780,30 +2794,29 @@ func TestCanEditChannelBanner(t *testing.T) {
  	th := Setup(t).InitBasic(t)
  
  	t.Run("when license is nil", func(t *testing.T) {
@@ -143,10 +143,10 @@ index 062cef7da69d..de22ebdc969e 100644
  		webContext := &Context{
  			App:        th.App,
 diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
-index 823224f292da..cd6f7ef9d33e 100644
+index f5905baf2308..64599937212d 100644
 --- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
 +++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
-@@ -280,4 +280,16 @@ describe('components/admin_console/permission_schemes_settings/permission_tree',
+@@ -317,4 +317,16 @@ describe('components/admin_console/permission_schemes_settings/permission_tree',
              }));
          });
      });
@@ -263,10 +263,10 @@ index 227e13b182c1..d1174c974830 100644
      const {enabled: channelAttributesEnabled} = useChannelAttributes();
      const resolvedAttributes = useResolvedChannelAttributes(channelId);
 diff --git a/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.test.tsx b/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.test.tsx
-index 5ed309792b06..a756a7c7b6fa 100644
+index f24213005a4b..88068ba10db9 100644
 --- a/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.test.tsx
 +++ b/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.test.tsx
-@@ -504,30 +504,30 @@ describe('ChannelSettingsModal', () => {
+@@ -561,30 +561,30 @@ describe('ChannelSettingsModal', () => {
          expect(screen.queryByRole('tab', {name: /archive channel/i})).not.toBeInTheDocument();
      });
  
@@ -304,45 +304,45 @@ index 5ed309792b06..a756a7c7b6fa 100644
  
      it('should show banner section when enterprise advanced license', async () => {
 diff --git a/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx b/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx
-index d523621669f2..b56befea214b 100644
+index e15a66e03ab0..e66f5e79dca6 100644
 --- a/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx
 +++ b/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx
-@@ -15,7 +15,7 @@ import type {Channel} from '@mattermost/types/channels';
+@@ -16,7 +16,7 @@ import type {Channel} from '@mattermost/types/channels';
  
  import Permissions from 'mattermost-redux/constants/permissions';
  import {getChannel} from 'mattermost-redux/selectors/entities/channels';
 -import {getConfig, getLicense, isChannelPermissionPoliciesEnabled} from 'mattermost-redux/selectors/entities/general';
 +import {getConfig, isChannelPermissionPoliciesEnabled} from 'mattermost-redux/selectors/entities/general';
- import {haveIChannelPermission, haveISystemPermission} from 'mattermost-redux/selectors/entities/roles';
+ import {haveIChannelPermissionRBACOnly, haveISystemPermission, isChannelManagementDenied} from 'mattermost-redux/selectors/entities/roles';
  
  import {getBasePath, isChannelAccessControlEnabled} from 'selectors/general';
-@@ -27,7 +27,6 @@ import {normalizePluginIcon} from 'components/settings_sidebar/settings_sidebar'
- 
+@@ -30,7 +30,6 @@ import {useChannelKind} from 'hooks/useChannelKind';
  import {focusElement} from 'utils/a11y_utils';
+ import type {KindMessages} from 'utils/channel_kind';
  import Constants from 'utils/constants';
 -import {isMinimumEnterpriseAdvancedLicense} from 'utils/license_utils';
  
  import type {GlobalState} from 'types/store';
  
-@@ -103,7 +102,6 @@ function ChannelSettingsModal({channelId, isOpen, onExited, focusOriginElement}:
+@@ -147,7 +146,6 @@ function ChannelSettingsModalBody({channel, isOpen, onExited, focusOriginElement
          return getChannelSettingsTabs(state).filter((registration) => registration.shouldRender?.(state, currentChannel) ?? true);
      }, shallowEqual);
      const isDMorGM = channel.type === Constants.DM_CHANNEL || channel.type === Constants.GM_CHANNEL;
 -    const channelBannerEnabled = isMinimumEnterpriseAdvancedLicense(useSelector(getLicense));
  
      const canManagePublicChannelBanner = useSelector((state: GlobalState) =>
-         haveIChannelPermission(state, channel.team_id, channel.id, Permissions.MANAGE_PUBLIC_CHANNEL_BANNER),
-@@ -111,7 +109,7 @@ function ChannelSettingsModal({channelId, isOpen, onExited, focusOriginElement}:
+         haveIChannelPermissionRBACOnly(state, channel.team_id, channel.id, Permissions.MANAGE_PUBLIC_CHANNEL_BANNER),
+@@ -155,7 +153,7 @@ function ChannelSettingsModalBody({channel, isOpen, onExited, focusOriginElement
      const canManagePrivateChannelBanner = useSelector((state: GlobalState) =>
-         haveIChannelPermission(state, channel.team_id, channel.id, Permissions.MANAGE_PRIVATE_CHANNEL_BANNER),
+         haveIChannelPermissionRBACOnly(state, channel.team_id, channel.id, Permissions.MANAGE_PRIVATE_CHANNEL_BANNER),
      );
 -    const hasManageChannelBannerPermission = (channel.type === 'O' && canManagePublicChannelBanner) || (channel.type === 'P' && canManagePrivateChannelBanner);
 +    const canManageBanner = (channel.type === 'O' && canManagePublicChannelBanner) || (channel.type === 'P' && canManagePrivateChannelBanner);
  
      const canManageChannelTranslation = useSelector((state: GlobalState) => {
          const config = getConfig(state);
-@@ -132,7 +130,6 @@ function ChannelSettingsModal({channelId, isOpen, onExited, focusOriginElement}:
-         return haveIChannelPermission(state, channel.team_id, channel.id, permissionToCheck);
+@@ -176,7 +174,6 @@ function ChannelSettingsModalBody({channel, isOpen, onExited, focusOriginElement
+         return haveIChannelPermissionRBACOnly(state, channel.team_id, channel.id, permissionToCheck);
      });
  
 -    const canManageBanner = channelBannerEnabled && hasManageChannelBannerPermission;

@@ -7,16 +7,16 @@ Mattermax-Patch: prometheus-metrics.patch
 ---
  .../channels/api4/metrics_prometheus_test.go  | 508 +++++++++
  server/channels/api4/metrics_test.go          |  20 +-
- .../app/platform/metrics_prometheus.go        | 584 +++++++++++
+ .../app/platform/metrics_prometheus.go        | 601 +++++++++++
  .../app/platform/metrics_prometheus_client.go | 152 +++
  .../app/platform/metrics_prometheus_noop.go   |  77 ++
- .../app/platform/metrics_prometheus_test.go   | 984 ++++++++++++++++++
+ .../app/platform/metrics_prometheus_test.go   | 994 ++++++++++++++++++
  server/channels/app/plugin_hooks_test.go      |  72 +-
  server/config/client.go                       |  10 +-
  server/config/client_test.go                  |  50 +
  server/public/model/metrics.go                |  10 +
  server/public/model/metrics_test.go           |  30 +
- 11 files changed, 2409 insertions(+), 88 deletions(-)
+ 11 files changed, 2436 insertions(+), 88 deletions(-)
  create mode 100644 server/channels/api4/metrics_prometheus_test.go
  create mode 100644 server/channels/app/platform/metrics_prometheus.go
  create mode 100644 server/channels/app/platform/metrics_prometheus_client.go
@@ -598,10 +598,10 @@ index bc078eadb048..7787c2bae009 100644
  		th := SetupEnterpriseWithServerOptions(t, []app.Option{app.StartMetrics})
 diff --git a/server/channels/app/platform/metrics_prometheus.go b/server/channels/app/platform/metrics_prometheus.go
 new file mode 100644
-index 000000000000..2ad61f9269eb
+index 000000000000..f7dd0c3cd9f0
 --- /dev/null
 +++ b/server/channels/app/platform/metrics_prometheus.go
-@@ -0,0 +1,584 @@
+@@ -0,0 +1,601 @@
 +// Copyright (c) 2026-present the Mattermax authors.
 +// See LICENSE.txt for license information.
 +
@@ -648,6 +648,7 @@ index 000000000000..2ad61f9269eb
 +	websocketBufferSize      *prometheus.GaugeVec
 +	websocketUsersRegistered *prometheus.GaugeVec
 +	websocketReconnects      *prometheus.CounterVec
++	websocketReconnectFails  *prometheus.CounterVec
 +
 +	posts               prometheus.Counter
 +	webhookPosts        prometheus.Counter
@@ -738,7 +739,8 @@ index 000000000000..2ad61f9269eb
 +	m.websocketBroadcasts = counterVec("websocket", "broadcasts_total", "Total number of websocket messages sent to connections.", "name")
 +	m.websocketBufferSize = gaugeVec("websocket", "broadcast_buffer_size", "Number of events waiting in a websocket hub's broadcast buffer.", "hub")
 +	m.websocketUsersRegistered = gaugeVec("websocket", "broadcast_buffer_users_registered", "Number of connections registered with a websocket hub.", "hub")
-+	m.websocketReconnects = counterVec("websocket", "reconnects_total", "Total number of websocket reconnections.", "type", "disconnect_err_code")
++	m.websocketReconnects = counterVec("websocket", "reconnects_total", "Total number of websocket reconnections.", "type", "disconnect_err_code", "origin_client")
++	m.websocketReconnectFails = counterVec("websocket", "reconnect_failures_total", "Total number of websocket reconnections that could not resume the previous connection, by reason.", "reason", "is_remote", "disconnect_err_code", "origin_client")
 +
 +	m.posts = counter("post", "total", "Total number of posts created.")
 +	m.webhookPosts = counter("post", "webhooks_total", "Total number of posts created by webhooks.")
@@ -979,9 +981,24 @@ index 000000000000..2ad61f9269eb
 +	return strconv.Itoa(n)
 +}
 +
-+func (m *prometheusMetrics) IncrementWebsocketReconnectEventWithDisconnectErrCode(eventType string, disconnectErrCode string) {
++func (m *prometheusMetrics) IncrementWebsocketReconnectEvent(eventType, disconnectErrCode, originClient string) {
 +	if m.enabled.Load() {
-+		m.websocketReconnects.WithLabelValues(eventType, disconnectCodeLabel(disconnectErrCode)).Inc()
++		m.websocketReconnects.WithLabelValues(eventType, disconnectCodeLabel(disconnectErrCode), originClient).Inc()
++	}
++}
++
++// reconnectFailureLabel keeps the reason label to the reasons the server reports.
++func reconnectFailureLabel(reason string) string {
++	switch reason {
++	case reconnectFailureOldConnStillOpen, reconnectFailureMissedEventsEvicted, reconnectFailureConnNotFound, reconnectFailureClusterLookupFailed:
++		return reason
++	}
++	return "other"
++}
++
++func (m *prometheusMetrics) IncrementWebsocketReconnectFailure(reason string, isRemote bool, disconnectErrCode, originClient string) {
++	if m.enabled.Load() {
++		m.websocketReconnectFails.WithLabelValues(reconnectFailureLabel(reason), strconv.FormatBool(isRemote), disconnectCodeLabel(disconnectErrCode), originClient).Inc()
 +	}
 +}
 +
@@ -1429,10 +1446,10 @@ index 000000000000..2df795c9ac7e
 +func (m *prometheusMetrics) ObserveSharedChannelsSyncSendStepDuration(string, string, float64) {}
 diff --git a/server/channels/app/platform/metrics_prometheus_test.go b/server/channels/app/platform/metrics_prometheus_test.go
 new file mode 100644
-index 000000000000..792ab5e1ffff
+index 000000000000..af4c2d6c1925
 --- /dev/null
 +++ b/server/channels/app/platform/metrics_prometheus_test.go
-@@ -0,0 +1,984 @@
+@@ -0,0 +1,994 @@
 +// Copyright (c) 2026-present the Mattermax authors.
 +// See LICENSE.txt for license information.
 +
@@ -1594,7 +1611,8 @@ index 000000000000..792ab5e1ffff
 +		"mattermost_websocket_broadcasts_total":                  {"name"},
 +		"mattermost_websocket_broadcast_buffer_size":             {"hub"},
 +		"mattermost_websocket_broadcast_buffer_users_registered": {"hub"},
-+		"mattermost_websocket_reconnects_total":                  {"disconnect_err_code", "type"},
++		"mattermost_websocket_reconnects_total":                  {"disconnect_err_code", "origin_client", "type"},
++		"mattermost_websocket_reconnect_failures_total":          {"disconnect_err_code", "is_remote", "origin_client", "reason"},
 +		"mattermost_post_total":                                  none,
 +		"mattermost_post_webhooks_total":                         none,
 +		"mattermost_post_emails_sent_total":                      none,
@@ -1753,13 +1771,13 @@ index 000000000000..792ab5e1ffff
 +	t.Run("disconnect code", func(t *testing.T) {
 +		m := newTestPrometheusMetrics(t, true)
 +		for _, code := range []string{"1000", "01000", "001000", "+1000", strings.Repeat("0", 196) + "1000"} {
-+			m.IncrementWebsocketReconnectEventWithDisconnectErrCode(reconnectFound, code)
++			m.IncrementWebsocketReconnectEvent(reconnectFound, code, "web")
 +		}
 +		assert.Equal(t, []string{"1000"}, labelValues(t, m, "mattermost_websocket_reconnects_total", "disconnect_err_code"))
-+		assert.Equal(t, 5.0, testutil.ToFloat64(m.websocketReconnects.WithLabelValues(reconnectFound, "1000")))
++		assert.Equal(t, 5.0, testutil.ToFloat64(m.websocketReconnects.WithLabelValues(reconnectFound, "1000", "web")))
 +
 +		for _, code := range []string{"999", "abc", "4002", "", "-1000"} {
-+			m.IncrementWebsocketReconnectEventWithDisconnectErrCode(reconnectFound, code)
++			m.IncrementWebsocketReconnectEvent(reconnectFound, code, "web")
 +		}
 +		assert.Equal(t, []string{"", "1000"}, labelValues(t, m, "mattermost_websocket_reconnects_total", "disconnect_err_code"))
 +
@@ -1769,9 +1787,18 @@ index 000000000000..792ab5e1ffff
 +			for j := range b {
 +				b[j] = "0123456789+-ab"[rng.Intn(14)]
 +			}
-+			m.IncrementWebsocketReconnectEventWithDisconnectErrCode([]string{reconnectFound, reconnectNotFound, reconnectLossless}[i%3], string(b))
++			m.IncrementWebsocketReconnectEvent([]string{reconnectFound, reconnectNotFound, reconnectLossless}[i%3], string(b), "web")
 +		}
 +		assert.LessOrEqual(t, seriesCount(t, m, "mattermost_websocket_reconnects_total"), 60)
++	})
++
++	t.Run("reconnect failure reason", func(t *testing.T) {
++		m := newTestPrometheusMetrics(t, true)
++		for _, reason := range []string{reconnectFailureOldConnStillOpen, reconnectFailureConnNotFound, "", "user_" + model.NewId()} {
++			m.IncrementWebsocketReconnectFailure(reason, false, "1006", "mobile")
++		}
++		assert.Equal(t, []string{reconnectFailureConnNotFound, reconnectFailureOldConnStillOpen, "other"}, labelValues(t, m, "mattermost_websocket_reconnect_failures_total", "reason"))
++		assert.Equal(t, 2.0, testutil.ToFloat64(m.websocketReconnectFails.WithLabelValues("other", "false", "1006", "mobile")))
 +	})
 +
 +	t.Run("websocket event type", func(t *testing.T) {
@@ -2418,10 +2445,10 @@ index 000000000000..792ab5e1ffff
 +	}
 +}
 diff --git a/server/channels/app/plugin_hooks_test.go b/server/channels/app/plugin_hooks_test.go
-index e56eeea2b53b..7b8472c88dba 100644
+index dcbe98e2672b..31db34f43702 100644
 --- a/server/channels/app/plugin_hooks_test.go
 +++ b/server/channels/app/plugin_hooks_test.go
-@@ -2937,17 +2937,6 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -2984,17 +2984,6 @@ func TestHookServeMetrics(t *testing.T) {
  		// Verify plugin is active
  		require.True(t, th.App.GetPluginsEnvironment().IsActive(pluginID))
  
@@ -2439,7 +2466,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		// Get the metrics router
  		metricsRouter := th.App.Srv().Platform().GetMetricsRouter()
  		require.NotNil(t, metricsRouter, "Metrics router should be available")
-@@ -2968,7 +2957,7 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3015,7 +3004,7 @@ func TestHookServeMetrics(t *testing.T) {
  		bodyStr := string(body)
  
  		// Verify both server and plugin metrics are present
@@ -2448,7 +2475,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		assert.Contains(t, bodyStr, "plugin_test_metric{plugin_id=\""+pluginID+"\"} 42", "Response should contain plugin metrics with plugin_id label")
  	})
  
-@@ -3045,17 +3034,6 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3092,17 +3081,6 @@ func TestHookServeMetrics(t *testing.T) {
  		require.True(t, th.App.GetPluginsEnvironment().IsActive(pluginIDs[0]))
  		require.True(t, th.App.GetPluginsEnvironment().IsActive(pluginIDs[1]))
  
@@ -2466,7 +2493,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		// Get the metrics router
  		metricsRouter := th.App.Srv().Platform().GetMetricsRouter()
  		require.NotNil(t, metricsRouter, "Metrics router should be available")
-@@ -3076,7 +3054,7 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3123,7 +3101,7 @@ func TestHookServeMetrics(t *testing.T) {
  		bodyStr := string(body)
  
  		// Verify server and both plugin metrics are present
@@ -2475,7 +2502,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		assert.Contains(t, bodyStr, "plugin1_metric{plugin_id=\""+pluginIDs[0]+"\"} 10", "Response should contain plugin1 metrics")
  		assert.Contains(t, bodyStr, "plugin2_metric{plugin_id=\""+pluginIDs[1]+"\"} 20", "Response should contain plugin2 metrics")
  	})
-@@ -3114,17 +3092,6 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3161,17 +3139,6 @@ func TestHookServeMetrics(t *testing.T) {
  
  		require.Len(t, pluginIDs, 1)
  
@@ -2493,7 +2520,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		// Get the metrics router
  		metricsRouter := th.App.Srv().Platform().GetMetricsRouter()
  		require.NotNil(t, metricsRouter, "Metrics router should be available")
-@@ -3145,7 +3112,7 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3192,7 +3159,7 @@ func TestHookServeMetrics(t *testing.T) {
  		bodyStr := string(body)
  
  		// Verify only server metrics are present (no plugin metrics)
@@ -2502,7 +2529,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		// The plugin didn't implement ServeMetrics, so it shouldn't add any metrics
  		assert.NotContains(t, bodyStr, "plugin_id=\""+pluginIDs[0]+"\"", "Response should not contain plugin metrics from non-implementing plugin")
  	})
-@@ -3189,15 +3156,6 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3236,15 +3203,6 @@ func TestHookServeMetrics(t *testing.T) {
  		require.Len(t, pluginIDs, 1)
  		require.True(t, th.App.GetPluginsEnvironment().IsActive(pluginIDs[0]))
  
@@ -2518,7 +2545,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		metricsRouter := th.App.Srv().Platform().GetMetricsRouter()
  		require.NotNil(t, metricsRouter)
  
-@@ -3212,7 +3170,7 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3259,7 +3217,7 @@ func TestHookServeMetrics(t *testing.T) {
  		require.NoError(t, err)
  
  		bodyStr := string(body)
@@ -2527,7 +2554,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		assert.NotContains(t, bodyStr, "plugin_id=")
  	})
  
-@@ -3253,15 +3211,6 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3300,15 +3258,6 @@ func TestHookServeMetrics(t *testing.T) {
  		require.Len(t, pluginIDs, 1)
  		require.True(t, th.App.GetPluginsEnvironment().IsActive(pluginIDs[0]))
  
@@ -2543,7 +2570,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		metricsRouter := th.App.Srv().Platform().GetMetricsRouter()
  		require.NotNil(t, metricsRouter)
  
-@@ -3276,7 +3225,7 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3323,7 +3272,7 @@ func TestHookServeMetrics(t *testing.T) {
  		require.NoError(t, err)
  
  		bodyStr := string(body)
@@ -2552,7 +2579,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		assert.NotContains(t, bodyStr, "plugin_id=")
  	})
  
-@@ -3317,15 +3266,6 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3364,15 +3313,6 @@ func TestHookServeMetrics(t *testing.T) {
  		require.Len(t, pluginIDs, 1)
  		require.True(t, th.App.GetPluginsEnvironment().IsActive(pluginIDs[0]))
  
@@ -2568,7 +2595,7 @@ index e56eeea2b53b..7b8472c88dba 100644
  		metricsRouter := th.App.Srv().Platform().GetMetricsRouter()
  		require.NotNil(t, metricsRouter)
  
-@@ -3340,7 +3280,7 @@ func TestHookServeMetrics(t *testing.T) {
+@@ -3387,7 +3327,7 @@ func TestHookServeMetrics(t *testing.T) {
  		require.NoError(t, err)
  
  		bodyStr := string(body)
@@ -2578,10 +2605,10 @@ index e56eeea2b53b..7b8472c88dba 100644
  	})
  }
 diff --git a/server/config/client.go b/server/config/client.go
-index 98f3c82c849e..2b5e4b924b01 100644
+index 9d8fdd353e87..d4910f9829ff 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -126,7 +126,9 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -167,7 +167,9 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["SamlNicknameAttributeSet"] = "false"
  	props["SamlPositionAttributeSet"] = "false"
  	props["EnableCluster"] = "false"
@@ -2592,7 +2619,7 @@ index 98f3c82c849e..2b5e4b924b01 100644
  	props["EnableBanner"] = strconv.FormatBool(*c.AnnouncementSettings.EnableBanner)
  	props["BannerText"] = *c.AnnouncementSettings.BannerText
  	props["BannerColor"] = *c.AnnouncementSettings.BannerColor
-@@ -211,12 +213,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -251,12 +253,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  			props["EnableCluster"] = strconv.FormatBool(*c.ClusterSettings.Enable)
  		}
  
@@ -2606,10 +2633,10 @@ index 98f3c82c849e..2b5e4b924b01 100644
  			props["DataRetentionEnableMessageDeletion"] = strconv.FormatBool(*c.DataRetentionSettings.EnableMessageDeletion)
  			props["DataRetentionMessageRetentionHours"] = strconv.FormatInt(int64(c.DataRetentionSettings.GetMessageRetentionHours()), 10)
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 13356caddc0f..94b3ac375829 100644
+index 211c25f7f2d7..3078f34889b5 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -988,6 +988,56 @@ func TestGetClientConfig(t *testing.T) {
+@@ -954,6 +954,56 @@ func TestGetClientConfig(t *testing.T) {
  			},
  			nil,
  		},

@@ -13,7 +13,7 @@ Mattermax-Patch: data-retention.patch
  server/channels/app/data_retention_job.go     |   37 +
  .../channels/app/data_retention_job_test.go   | 1116 +++++++++++++++++
  .../channels/app/data_retention_policies.go   |  500 ++++++++
- server/channels/app/file.go                   |   18 +-
+ server/channels/app/file.go                   |   13 +-
  server/channels/app/job.go                    |    2 +
  .../channels/jobs/data_retention/confirm.go   |   85 ++
  .../jobs/data_retention/confirm_test.go       |   77 ++
@@ -45,7 +45,7 @@ Mattermax-Patch: data-retention.patch
  .../__snapshots__/admin_sidebar.test.tsx.snap |  152 +++
  .../data_retention_job_cancel.test.tsx        |   56 +
  .../data_retention_settings.tsx               |    2 +-
- 40 files changed, 5550 insertions(+), 101 deletions(-)
+ 40 files changed, 5549 insertions(+), 97 deletions(-)
  create mode 100644 server/channels/api4/data_retention_service_test.go
  create mode 100644 server/channels/app/data_retention_attachments_test.go
  create mode 100644 server/channels/app/data_retention_confirm_test.go
@@ -2392,24 +2392,20 @@ index 000000000000..ff63db622948
 +	return channels, nil
 +}
 diff --git a/server/channels/app/file.go b/server/channels/app/file.go
-index 0a5f5910a66c..0c72bb5d6eb8 100644
+index 43cdb9e54d07..c8ec19eb38df 100644
 --- a/server/channels/app/file.go
 +++ b/server/channels/app/file.go
-@@ -1398,27 +1398,13 @@ func (a *App) CopyFileInfos(rctx request.CTX, userID string, fileIDs []string) (
+@@ -1366,22 +1366,11 @@ func (a *App) CopyFileInfos(rctx request.CTX, userID string, fileIDs []string) (
  	now := model.GetMillis()
  
  	for _, fileID := range fileIDs {
 -		fileInfo, err := a.Srv().Store().FileInfo().Get(fileID)
 +		fileInfo, err := a.Srv().Store().FileInfo().SaveCopy(rctx, fileID, userID, now)
  		if err != nil {
- 			var nfErr *store.ErrNotFound
-+			var appErr *model.AppError
- 			switch {
- 			case errors.As(err, &nfErr):
+ 			if _, ok := errors.AsType[*store.ErrNotFound](err); ok {
  				return nil, model.NewAppError("CopyFileInfos", "app.file_info.get.app_error", nil, "", http.StatusNotFound).Wrap(err)
--			default:
--				return nil, model.NewAppError("CopyFileInfos", "app.file_info.get.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
--			}
+ 			}
+-			return nil, model.NewAppError("CopyFileInfos", "app.file_info.get.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
 -		}
 -
 -		fileInfo.Id = model.NewId()
@@ -2420,16 +2416,14 @@ index 0a5f5910a66c..0c72bb5d6eb8 100644
 -		fileInfo.ChannelId = ""
 -
 -		if _, err := a.Srv().Store().FileInfo().Save(rctx, fileInfo); err != nil {
--			var appErr *model.AppError
--			switch {
- 			case errors.As(err, &appErr):
+ 			if appErr, ok := errors.AsType[*model.AppError](err); ok {
  				return nil, appErr
- 			default:
+ 			}
 diff --git a/server/channels/app/job.go b/server/channels/app/job.go
-index f505323518be..04ddd1187d52 100644
+index a07461eadef2..32420da7c2c2 100644
 --- a/server/channels/app/job.go
 +++ b/server/channels/app/job.go
-@@ -100,6 +100,8 @@ func (a *App) CreateJob(rctx request.CTX, job *model.Job) (*model.Job, *model.Ap
+@@ -103,6 +103,8 @@ func (a *App) CreateJob(rctx request.CTX, job *model.Job) (*model.Job, *model.Ap
  			job.Data["index_files"] = strconv.FormatBool(*a.Config().ElasticsearchSettings.EnableFileIndexing)
  		}
  		return a.Srv().Jobs.CreateJob(rctx, job.Type, job.Data)
@@ -4072,10 +4066,10 @@ index 000000000000..72759f38a0ad
 +	})
 +}
 diff --git a/server/channels/store/localcachelayer/file_info_layer.go b/server/channels/store/localcachelayer/file_info_layer.go
-index b1d365b53600..8b1c4fafde2f 100644
+index 3d2d7d124164..d6c91c74139e 100644
 --- a/server/channels/store/localcachelayer/file_info_layer.go
 +++ b/server/channels/store/localcachelayer/file_info_layer.go
-@@ -91,7 +91,7 @@ func (s LocalCacheFileInfoStore) GetByIds(ids []string, includeDeleted, allowFro
+@@ -92,7 +92,7 @@ func (s LocalCacheFileInfoStore) GetByIds(ids []string, includeDeleted, allowFro
  }
  
  func (s LocalCacheFileInfoStore) ClearCaches() {
@@ -4127,10 +4121,10 @@ index 000000000000..4b5dbf4ebb9f
 +	mockStore.FileInfo().(*mocks.FileInfoStore).AssertNumberOfCalls(t, "GetForPost", 2)
 +}
 diff --git a/server/channels/store/retrylayer/retrylayer.go b/server/channels/store/retrylayer/retrylayer.go
-index 873c1f6bbef4..b2db1adec7f4 100644
+index 744ed5786def..ca816315f960 100644
 --- a/server/channels/store/retrylayer/retrylayer.go
 +++ b/server/channels/store/retrylayer/retrylayer.go
-@@ -5888,6 +5888,48 @@ func (s *RetryLayerFileInfoStore) GetForPost(postID string, readFromMaster bool,
+@@ -6161,6 +6161,48 @@ func (s *RetryLayerFileInfoStore) GetForPost(postID string, readFromMaster bool,
  
  }
  
@@ -4179,7 +4173,7 @@ index 873c1f6bbef4..b2db1adec7f4 100644
  func (s *RetryLayerFileInfoStore) GetForUser(userID string) ([]*model.FileInfo, error) {
  
  	tries := 0
-@@ -5930,6 +5972,27 @@ func (s *RetryLayerFileInfoStore) GetFromMaster(id string) (*model.FileInfo, err
+@@ -6203,6 +6245,27 @@ func (s *RetryLayerFileInfoStore) GetFromMaster(id string) (*model.FileInfo, err
  
  }
  
@@ -4207,7 +4201,7 @@ index 873c1f6bbef4..b2db1adec7f4 100644
  func (s *RetryLayerFileInfoStore) GetStorageUsage(allowFromCache bool, includeDeleted bool) (int64, error) {
  
  	tries := 0
-@@ -6041,6 +6104,27 @@ func (s *RetryLayerFileInfoStore) PermanentDeleteBatch(rctx request.CTX, endTime
+@@ -6293,6 +6356,27 @@ func (s *RetryLayerFileInfoStore) PermanentDeleteBatch(rctx request.CTX, endTime
  
  }
  
@@ -4235,7 +4229,7 @@ index 873c1f6bbef4..b2db1adec7f4 100644
  func (s *RetryLayerFileInfoStore) PermanentDeleteByUser(rctx request.CTX, userID string) (int64, error) {
  
  	tries := 0
-@@ -6146,6 +6230,27 @@ func (s *RetryLayerFileInfoStore) Save(rctx request.CTX, info *model.FileInfo) (
+@@ -6398,6 +6482,27 @@ func (s *RetryLayerFileInfoStore) Save(rctx request.CTX, info *model.FileInfo) (
  
  }
  
@@ -4263,7 +4257,7 @@ index 873c1f6bbef4..b2db1adec7f4 100644
  func (s *RetryLayerFileInfoStore) Search(rctx request.CTX, paramsList []*model.SearchParams, userID string, teamID string, page int, perPage int) (*model.FileInfoList, error) {
  
  	tries := 0
-@@ -6188,6 +6293,27 @@ func (s *RetryLayerFileInfoStore) SetContent(rctx request.CTX, fileID string, co
+@@ -6440,6 +6545,27 @@ func (s *RetryLayerFileInfoStore) SetContent(rctx request.CTX, fileID string, co
  
  }
  
@@ -4291,7 +4285,7 @@ index 873c1f6bbef4..b2db1adec7f4 100644
  func (s *RetryLayerFileInfoStore) Upsert(rctx request.CTX, info *model.FileInfo) (*model.FileInfo, error) {
  
  	tries := 0
-@@ -7847,6 +7973,27 @@ func (s *RetryLayerJobStore) UpdateOptimistically(job *model.Job, currentStatus
+@@ -8099,6 +8225,27 @@ func (s *RetryLayerJobStore) UpdateOptimistically(job *model.Job, currentStatus
  
  }
  
@@ -4319,7 +4313,7 @@ index 873c1f6bbef4..b2db1adec7f4 100644
  func (s *RetryLayerJobStore) UpdateStatus(id string, status string) (*model.Job, error) {
  
  	tries := 0
-@@ -12833,6 +12980,27 @@ func (s *RetryLayerRetentionPolicyStore) Delete(id string) error {
+@@ -13463,6 +13610,27 @@ func (s *RetryLayerRetentionPolicyStore) Delete(id string) error {
  
  }
  
@@ -4347,7 +4341,7 @@ index 873c1f6bbef4..b2db1adec7f4 100644
  func (s *RetryLayerRetentionPolicyStore) DeleteOrphanedRows(limit int) (int64, error) {
  
  	tries := 0
-@@ -12896,6 +13064,27 @@ func (s *RetryLayerRetentionPolicyStore) GetAll(offset int, limit int) ([]*model
+@@ -13526,6 +13694,27 @@ func (s *RetryLayerRetentionPolicyStore) GetAll(offset int, limit int) ([]*model
  
  }
  
@@ -4736,10 +4730,10 @@ index 000000000000..5c93df718526
 +	return errors.Wrapf(err, "failed to insert %s rows", entity)
 +}
 diff --git a/server/channels/store/sqlstore/thread_store.go b/server/channels/store/sqlstore/thread_store.go
-index c5c23d9549fa..a18afe7e6be1 100644
+index d99756a87fe4..83ac5f6b5e10 100644
 --- a/server/channels/store/sqlstore/thread_store.go
 +++ b/server/channels/store/sqlstore/thread_store.go
-@@ -1029,9 +1029,9 @@ func (s *SqlThreadStore) DeleteOrphanedRows(limit int) (deleted int64, err error
+@@ -1056,9 +1056,9 @@ func (s *SqlThreadStore) DeleteOrphanedRows(limit int) (deleted int64, err error
  	// We only delete a thread membership if the entire thread no longer exists,
  	// not if the root post has been deleted
  	const threadMembershipsQuery = `
@@ -4753,7 +4747,7 @@ index c5c23d9549fa..a18afe7e6be1 100644
  				WHERE Threads.PostId IS NULL
  				LIMIT ?
 diff --git a/server/channels/store/store.go b/server/channels/store/store.go
-index b8938853d831..931b5b890db2 100644
+index 139cf93c2df0..7e38bca8fa34 100644
 --- a/server/channels/store/store.go
 +++ b/server/channels/store/store.go
 @@ -140,6 +140,8 @@ type RetentionPolicyStore interface {
@@ -4765,7 +4759,7 @@ index b8938853d831..931b5b890db2 100644
  }
  
  type TeamStore interface {
-@@ -807,6 +809,12 @@ type FileInfoStore interface {
+@@ -876,6 +878,12 @@ type FileInfoStore interface {
  	Search(rctx request.CTX, paramsList []*model.SearchParams, userID, teamID string, page, perPage int) (*model.FileInfoList, error)
  	CountAll() (int64, error)
  	GetFilesBatchForIndexing(startTime int64, startFileID string, includeDeleted bool, limit int) ([]*model.FileForIndexing, error)
@@ -4777,8 +4771,8 @@ index b8938853d831..931b5b890db2 100644
 +	SaveCopy(rctx request.CTX, sourceID, creatorID string, now int64) (*model.FileInfo, error)
  	ClearCaches()
  	GetStorageUsage(allowFromCache, includeDeleted bool) (int64, error)
- 	// GetUptoNSizeFileTime returns the CreateAt time of the last accessible file with a running-total size upto n bytes.
-@@ -848,6 +856,7 @@ type JobStore interface {
+ 	// RefreshFileStats recomputes the fileinfo materialized views.
+@@ -916,6 +924,7 @@ type JobStore interface {
  	// in-progress job with the same type matching the data filter.
  	SaveOnceByTypeAndData(job *model.Job, data map[string]string) (*model.Job, error)
  	UpdateOptimistically(job *model.Job, currentStatus string) (*model.Job, error)
@@ -5440,10 +5434,10 @@ index 000000000000..167c942e474e
 +	})
 +}
 diff --git a/server/channels/store/storetest/mocks/FileInfoStore.go b/server/channels/store/storetest/mocks/FileInfoStore.go
-index 8b17fd55657a..5e8d00578978 100644
+index c57895fac186..8190dc020f41 100644
 --- a/server/channels/store/storetest/mocks/FileInfoStore.go
 +++ b/server/channels/store/storetest/mocks/FileInfoStore.go
-@@ -262,6 +262,66 @@ func (_m *FileInfoStore) GetForPost(postID string, readFromMaster bool, includeD
+@@ -292,6 +292,66 @@ func (_m *FileInfoStore) GetForPost(postID string, readFromMaster bool, includeD
  	return r0, r1
  }
  
@@ -5510,7 +5504,7 @@ index 8b17fd55657a..5e8d00578978 100644
  // GetForUser provides a mock function with given fields: userID
  func (_m *FileInfoStore) GetForUser(userID string) ([]*model.FileInfo, error) {
  	ret := _m.Called(userID)
-@@ -322,6 +382,36 @@ func (_m *FileInfoStore) GetFromMaster(id string) (*model.FileInfo, error) {
+@@ -352,6 +412,36 @@ func (_m *FileInfoStore) GetFromMaster(id string) (*model.FileInfo, error) {
  	return r0, r1
  }
  
@@ -5547,7 +5541,7 @@ index 8b17fd55657a..5e8d00578978 100644
  // GetStorageUsage provides a mock function with given fields: allowFromCache, includeDeleted
  func (_m *FileInfoStore) GetStorageUsage(allowFromCache bool, includeDeleted bool) (int64, error) {
  	ret := _m.Called(allowFromCache, includeDeleted)
-@@ -459,6 +549,24 @@ func (_m *FileInfoStore) PermanentDeleteBatch(rctx request.CTX, endTime int64, l
+@@ -461,6 +551,24 @@ func (_m *FileInfoStore) PermanentDeleteBatch(rctx request.CTX, endTime int64, l
  	return r0, r1
  }
  
@@ -5572,7 +5566,7 @@ index 8b17fd55657a..5e8d00578978 100644
  // PermanentDeleteByUser provides a mock function with given fields: rctx, userID
  func (_m *FileInfoStore) PermanentDeleteByUser(rctx request.CTX, userID string) (int64, error) {
  	ret := _m.Called(rctx, userID)
-@@ -571,6 +679,36 @@ func (_m *FileInfoStore) Save(rctx request.CTX, info *model.FileInfo) (*model.Fi
+@@ -573,6 +681,36 @@ func (_m *FileInfoStore) Save(rctx request.CTX, info *model.FileInfo) (*model.Fi
  	return r0, r1
  }
  
@@ -5609,7 +5603,7 @@ index 8b17fd55657a..5e8d00578978 100644
  // Search provides a mock function with given fields: rctx, paramsList, userID, teamID, page, perPage
  func (_m *FileInfoStore) Search(rctx request.CTX, paramsList []*model.SearchParams, userID string, teamID string, page int, perPage int) (*model.FileInfoList, error) {
  	ret := _m.Called(rctx, paramsList, userID, teamID, page, perPage)
-@@ -619,6 +757,24 @@ func (_m *FileInfoStore) SetContent(rctx request.CTX, fileID string, content str
+@@ -621,6 +759,24 @@ func (_m *FileInfoStore) SetContent(rctx request.CTX, fileID string, content str
  	return r0
  }
  
@@ -5635,7 +5629,7 @@ index 8b17fd55657a..5e8d00578978 100644
  func (_m *FileInfoStore) Upsert(rctx request.CTX, info *model.FileInfo) (*model.FileInfo, error) {
  	ret := _m.Called(rctx, info)
 diff --git a/server/channels/store/storetest/mocks/JobStore.go b/server/channels/store/storetest/mocks/JobStore.go
-index 6a9fb063d3a4..9ed8dea4da07 100644
+index 118b10629998..c1a3fbe8c000 100644
 --- a/server/channels/store/storetest/mocks/JobStore.go
 +++ b/server/channels/store/storetest/mocks/JobStore.go
 @@ -516,6 +516,36 @@ func (_m *JobStore) UpdateOptimistically(job *model.Job, currentStatus string) (
@@ -5676,7 +5670,7 @@ index 6a9fb063d3a4..9ed8dea4da07 100644
  func (_m *JobStore) UpdateStatus(id string, status string) (*model.Job, error) {
  	ret := _m.Called(id, status)
 diff --git a/server/channels/store/storetest/mocks/RetentionPolicyStore.go b/server/channels/store/storetest/mocks/RetentionPolicyStore.go
-index cf09c5e35c92..50ad2d120e76 100644
+index bb2d2fd65631..bc351dcf56f7 100644
 --- a/server/channels/store/storetest/mocks/RetentionPolicyStore.go
 +++ b/server/channels/store/storetest/mocks/RetentionPolicyStore.go
 @@ -68,6 +68,24 @@ func (_m *RetentionPolicyStore) Delete(id string) error {
@@ -5742,10 +5736,10 @@ index cf09c5e35c92..50ad2d120e76 100644
  func (_m *RetentionPolicyStore) GetChannelPoliciesCountForUser(userID string) (int64, error) {
  	ret := _m.Called(userID)
 diff --git a/server/channels/store/timerlayer/timerlayer.go b/server/channels/store/timerlayer/timerlayer.go
-index de22e4067480..27e7c03ef63f 100644
+index 3f8a5c796bde..3df6f9c99abe 100644
 --- a/server/channels/store/timerlayer/timerlayer.go
 +++ b/server/channels/store/timerlayer/timerlayer.go
-@@ -4883,6 +4883,38 @@ func (s *TimerLayerFileInfoStore) GetForPost(postID string, readFromMaster bool,
+@@ -5091,6 +5091,38 @@ func (s *TimerLayerFileInfoStore) GetForPost(postID string, readFromMaster bool,
  	return result, err
  }
  
@@ -5784,7 +5778,7 @@ index de22e4067480..27e7c03ef63f 100644
  func (s *TimerLayerFileInfoStore) GetForUser(userID string) ([]*model.FileInfo, error) {
  	start := time.Now()
  
-@@ -4915,6 +4947,22 @@ func (s *TimerLayerFileInfoStore) GetFromMaster(id string) (*model.FileInfo, err
+@@ -5123,6 +5155,22 @@ func (s *TimerLayerFileInfoStore) GetFromMaster(id string) (*model.FileInfo, err
  	return result, err
  }
  
@@ -5807,7 +5801,7 @@ index de22e4067480..27e7c03ef63f 100644
  func (s *TimerLayerFileInfoStore) GetStorageUsage(allowFromCache bool, includeDeleted bool) (int64, error) {
  	start := time.Now()
  
-@@ -5010,6 +5058,22 @@ func (s *TimerLayerFileInfoStore) PermanentDeleteBatch(rctx request.CTX, endTime
+@@ -5202,6 +5250,22 @@ func (s *TimerLayerFileInfoStore) PermanentDeleteBatch(rctx request.CTX, endTime
  	return result, err
  }
  
@@ -5830,7 +5824,7 @@ index de22e4067480..27e7c03ef63f 100644
  func (s *TimerLayerFileInfoStore) PermanentDeleteByUser(rctx request.CTX, userID string) (int64, error) {
  	start := time.Now()
  
-@@ -5090,6 +5154,22 @@ func (s *TimerLayerFileInfoStore) Save(rctx request.CTX, info *model.FileInfo) (
+@@ -5282,6 +5346,22 @@ func (s *TimerLayerFileInfoStore) Save(rctx request.CTX, info *model.FileInfo) (
  	return result, err
  }
  
@@ -5853,7 +5847,7 @@ index de22e4067480..27e7c03ef63f 100644
  func (s *TimerLayerFileInfoStore) Search(rctx request.CTX, paramsList []*model.SearchParams, userID string, teamID string, page int, perPage int) (*model.FileInfoList, error) {
  	start := time.Now()
  
-@@ -5122,6 +5202,22 @@ func (s *TimerLayerFileInfoStore) SetContent(rctx request.CTX, fileID string, co
+@@ -5314,6 +5394,22 @@ func (s *TimerLayerFileInfoStore) SetContent(rctx request.CTX, fileID string, co
  	return err
  }
  
@@ -5876,7 +5870,7 @@ index de22e4067480..27e7c03ef63f 100644
  func (s *TimerLayerFileInfoStore) Upsert(rctx request.CTX, info *model.FileInfo) (*model.FileInfo, error) {
  	start := time.Now()
  
-@@ -6386,6 +6482,22 @@ func (s *TimerLayerJobStore) UpdateOptimistically(job *model.Job, currentStatus
+@@ -6578,6 +6674,22 @@ func (s *TimerLayerJobStore) UpdateOptimistically(job *model.Job, currentStatus
  	return result, err
  }
  
@@ -5899,7 +5893,7 @@ index de22e4067480..27e7c03ef63f 100644
  func (s *TimerLayerJobStore) UpdateStatus(id string, status string) (*model.Job, error) {
  	start := time.Now()
  
-@@ -10239,6 +10351,22 @@ func (s *TimerLayerRetentionPolicyStore) Delete(id string) error {
+@@ -10719,6 +10831,22 @@ func (s *TimerLayerRetentionPolicyStore) Delete(id string) error {
  	return err
  }
  
@@ -5922,7 +5916,7 @@ index de22e4067480..27e7c03ef63f 100644
  func (s *TimerLayerRetentionPolicyStore) DeleteOrphanedRows(limit int) (int64, error) {
  	start := time.Now()
  
-@@ -10287,6 +10415,22 @@ func (s *TimerLayerRetentionPolicyStore) GetAll(offset int, limit int) ([]*model
+@@ -10767,6 +10895,22 @@ func (s *TimerLayerRetentionPolicyStore) GetAll(offset int, limit int) ([]*model
  	return result, err
  }
  
@@ -5946,10 +5940,10 @@ index de22e4067480..27e7c03ef63f 100644
  	start := time.Now()
  
 diff --git a/server/config/client.go b/server/config/client.go
-index 2b5e4b924b01..e2b393efbe61 100644
+index d4910f9829ff..b966546af26e 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -138,10 +138,10 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -179,10 +179,10 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["DefaultTheme"] = *c.ThemeSettings.DefaultTheme
  	props["AllowCustomThemes"] = strconv.FormatBool(*c.ThemeSettings.AllowCustomThemes)
  	props["AllowedThemes"] = strings.Join(c.ThemeSettings.AllowedThemes, ",")
@@ -5964,7 +5958,7 @@ index 2b5e4b924b01..e2b393efbe61 100644
  
  	props["CustomUrlSchemes"] = strings.Join(c.DisplaySettings.CustomURLSchemes, ",")
  	props["MaxMarkdownNodes"] = strconv.FormatInt(int64(*c.DisplaySettings.MaxMarkdownNodes), 10)
-@@ -213,13 +213,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -253,13 +253,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  			props["EnableCluster"] = strconv.FormatBool(*c.ClusterSettings.Enable)
  		}
  
@@ -6026,10 +6020,10 @@ index 000000000000..d4d7ee44d3c5
 +	}
 +}
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 953c889e522a..8371e1735cf2 100644
+index 58afad8f1947..c1001c9c5315 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -6319,7 +6319,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -6412,7 +6412,6 @@ const AdminDefinition: AdminDefinitionType = {
              custom_policy_form_edit: {
                  url: `compliance/data_retention_settings/custom_policy/:policy_id(${ID_PATH_PATTERN})`,
                  isHidden: it.any(
@@ -6037,7 +6031,7 @@ index 953c889e522a..8371e1735cf2 100644
                      it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.COMPLIANCE.DATA_RETENTION_POLICY)),
                  ),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.COMPLIANCE.DATA_RETENTION_POLICY)),
-@@ -6332,7 +6331,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -6425,7 +6424,6 @@ const AdminDefinition: AdminDefinitionType = {
              custom_policy_form: {
                  url: 'compliance/data_retention_settings/custom_policy',
                  isHidden: it.any(
@@ -6045,7 +6039,7 @@ index 953c889e522a..8371e1735cf2 100644
                      it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.COMPLIANCE.DATA_RETENTION_POLICY)),
                  ),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.COMPLIANCE.DATA_RETENTION_POLICY)),
-@@ -6345,7 +6343,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -6438,7 +6436,6 @@ const AdminDefinition: AdminDefinitionType = {
              global_policy_form: {
                  url: 'compliance/data_retention_settings/global_policy',
                  isHidden: it.any(
@@ -6053,7 +6047,7 @@ index 953c889e522a..8371e1735cf2 100644
                      it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.COMPLIANCE.DATA_RETENTION_POLICY)),
                  ),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.COMPLIANCE.DATA_RETENTION_POLICY)),
-@@ -6362,7 +6359,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -6455,7 +6452,6 @@ const AdminDefinition: AdminDefinitionType = {
                      ...dataRetentionSearchableStrings,
                  ],
                  isHidden: it.any(
@@ -6062,10 +6056,10 @@ index 953c889e522a..8371e1735cf2 100644
                  ),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.COMPLIANCE.DATA_RETENTION_POLICY)),
 diff --git a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-index c000365f92f8..d70ba202039b 100644
+index f2354b820f40..7adbccc51c57 100644
 --- a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
 +++ b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-@@ -1944,6 +1944,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -1938,6 +1938,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6091,7 +6085,7 @@ index c000365f92f8..d70ba202039b 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.data_retention_feature_discovery"
-@@ -3862,6 +3881,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -3831,6 +3850,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6117,7 +6111,7 @@ index c000365f92f8..d70ba202039b 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.data_retention_feature_discovery"
-@@ -5765,6 +5803,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -5709,6 +5747,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6143,7 +6137,7 @@ index c000365f92f8..d70ba202039b 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.data_retention_feature_discovery"
-@@ -7609,6 +7666,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -7547,6 +7604,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6169,7 +6163,7 @@ index c000365f92f8..d70ba202039b 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.data_retention_feature_discovery"
-@@ -9434,6 +9510,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -9366,6 +9442,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6195,7 +6189,7 @@ index c000365f92f8..d70ba202039b 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.data_retention_feature_discovery"
-@@ -11368,6 +11463,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -11294,6 +11389,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6221,7 +6215,7 @@ index c000365f92f8..d70ba202039b 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.data_retention_feature_discovery"
-@@ -13193,6 +13307,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -13113,6 +13227,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6247,7 +6241,7 @@ index c000365f92f8..d70ba202039b 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.data_retention_feature_discovery"
-@@ -16731,6 +16864,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -16639,6 +16772,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                            class="sections"
                            data-testid="sidebar-category-sections"
                          >
@@ -6336,15 +6330,15 @@ index 000000000000..cfbd4fd80ed0
 +    });
 +});
 diff --git a/webapp/channels/src/components/admin_console/data_retention_settings/data_retention_settings.tsx b/webapp/channels/src/components/admin_console/data_retention_settings/data_retention_settings.tsx
-index 8f5142e9447b..ec00cdd9d068 100644
+index aa62d1220654..cde03b6abc76 100644
 --- a/webapp/channels/src/components/admin_console/data_retention_settings/data_retention_settings.tsx
 +++ b/webapp/channels/src/components/admin_console/data_retention_settings/data_retention_settings.tsx
-@@ -602,7 +602,7 @@ class DataRetentionSettings extends React.PureComponent<Props, State> {
-                                     jobType={JobTypes.DATA_RETENTION as JobType}
-                                     hideJobCreateButton={true}
-                                     className={'job-table__data-retention'}
--                                    disabled={String(DataRetentionSettings?.EnableMessageDeletion) !== 'true' && String(DataRetentionSettings?.EnableFileDeletion) !== 'true'}
-+                                    disabled={String(DataRetentionSettings?.EnableMessageDeletion) !== 'true' && String(DataRetentionSettings?.EnableFileDeletion) !== 'true' && (this.props.customPoliciesCount === 0)}
-                                     createJobButtonText={<FormattedMessage {...messages.createJob_title}/>}
-                                     createJobHelpText={
-                                         <div>
+@@ -600,7 +600,7 @@ class DataRetentionSettings extends React.PureComponent<Props, State> {
+                                 jobType={JobTypes.DATA_RETENTION as JobType}
+                                 hideJobCreateButton={true}
+                                 className={'job-table__data-retention'}
+-                                disabled={String(DataRetentionSettings?.EnableMessageDeletion) !== 'true' && String(DataRetentionSettings?.EnableFileDeletion) !== 'true'}
++                                disabled={String(DataRetentionSettings?.EnableMessageDeletion) !== 'true' && String(DataRetentionSettings?.EnableFileDeletion) !== 'true' && (this.props.customPoliciesCount === 0)}
+                                 createJobButtonText={<FormattedMessage {...messages.createJob_title}/>}
+                                 createJobHelpText={
+                                     <div>

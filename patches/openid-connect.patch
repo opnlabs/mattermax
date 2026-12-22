@@ -20,9 +20,9 @@ Mattermax-Patch: openid-connect.patch
  .../app/oauthproviders/openid/openid_test.go  | 348 ++++++++++++++++
  server/cmd/mattermost/main.go                 |   1 +
  server/config/client.go                       |   6 +-
- server/config/client_test.go                  |  17 +
+ server/config/client_test.go                  |  18 +
  .../admin_console/admin_definition.tsx        |   8 +-
- 6 files changed, 748 insertions(+), 7 deletions(-)
+ 6 files changed, 749 insertions(+), 7 deletions(-)
  create mode 100644 server/channels/app/oauthproviders/openid/openid.go
  create mode 100644 server/channels/app/oauthproviders/openid/openid_test.go
 
@@ -774,10 +774,10 @@ index 5fb4b4a005be..38eb1a2f3101 100644
  	// Enterprise Imports
  	_ "github.com/mattermost/mattermost/server/v8/enterprise"
 diff --git a/server/config/client.go b/server/config/client.go
-index d977af27e5cd..fea680677281 100644
+index 1acf805e0ab3..b47b6ffdc069 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -369,9 +369,9 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
+@@ -383,9 +383,9 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
  	props["SamlLoginButtonText"] = ""
  	props["EnableSignUpWithGoogle"] = "false"
  	props["EnableSignUpWithOffice365"] = "false"
@@ -787,16 +787,16 @@ index d977af27e5cd..fea680677281 100644
 +	props["EnableSignUpWithOpenId"] = strconv.FormatBool(*c.OpenIdSettings.Enable)
 +	props["OpenIdButtonText"] = *c.OpenIdSettings.ButtonText
 +	props["OpenIdButtonColor"] = *c.OpenIdSettings.ButtonColor
- 	props["CWSURL"] = ""
  	props["EnableCustomBrand"] = strconv.FormatBool(*c.TeamSettings.EnableCustomBrand)
  	props["CustomBrandText"] = *c.TeamSettings.CustomBrandText
+ 	props["CustomDescriptionText"] = *c.TeamSettings.CustomDescriptionText
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index fa55d0d672e4..d7bf934fedf1 100644
+index 7c6e039354b5..d2a92fe30269 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -951,6 +951,23 @@ func TestGetLimitedClientConfig(t *testing.T) {
- 				"PasswordRequireSymbol":    "false",
+@@ -910,6 +910,24 @@ func TestGetLimitedClientConfig(t *testing.T) {
  			},
+ 			nil,
  		},
 +		{
 +			"OpenID Connect without a license",
@@ -814,15 +814,16 @@ index fa55d0d672e4..d7bf934fedf1 100644
 +				"OpenIdButtonText":       "Sign in with SSO",
 +				"OpenIdButtonColor":      "#123456",
 +			},
++			nil,
 +		},
  		{
  			"Feature Flags",
  			&model.Config{
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 8d94358b374e..e09505a0040f 100644
+index 0651c366a3f7..87fae340c93b 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -5464,7 +5464,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -5565,7 +5565,6 @@ const AdminDefinition: AdminDefinitionType = {
                  url: 'authentication/openid',
                  title: defineMessage({id: 'admin.sidebar.openid', defaultMessage: 'OpenID Connect'}),
                  isHidden: it.any(
@@ -830,7 +831,7 @@ index 8d94358b374e..e09505a0040f 100644
                      it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.AUTHENTICATION.OPENID)),
                  ),
                  schema: {
-@@ -5549,6 +5548,7 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -5649,6 +5648,7 @@ const AdminDefinition: AdminDefinitionType = {
                                  {
                                      value: Constants.GITLAB_SERVICE,
                                      display_name: defineMessage({id: 'admin.openid.gitlab', defaultMessage: 'GitLab'}),
@@ -838,7 +839,7 @@ index 8d94358b374e..e09505a0040f 100644
                                      help_text: defineMessage({id: 'admin.gitlab.EnableMarkdownDesc', defaultMessage: '1. Log in to your GitLab account and go to Profile Settings -> Applications.\n2. Enter Redirect URIs "<loginUrlChunk>your-mattermost-url</loginUrlChunk>" (example: http://localhost:8065/login/gitlab/complete) and "<signupUrlChunk>your-mattermost-url</signupUrlChunk>".\n3. Then use "Application Secret Key" and "Application ID" fields from GitLab to complete the options below.\n4. Complete the Endpoint URLs below.'}), // eslint-disable-line formatjs/enforce-placeholders -- placeholders provided
                                      help_text_values: {
                                          loginUrlChunk: (chunk: string) => `<${chunk}>/login/gitlab/complete`,
-@@ -5559,6 +5559,7 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -5659,6 +5659,7 @@ const AdminDefinition: AdminDefinitionType = {
                                  {
                                      value: Constants.GOOGLE_SERVICE,
                                      display_name: defineMessage({id: 'admin.openid.google', defaultMessage: 'Google Apps'}),
@@ -846,7 +847,7 @@ index 8d94358b374e..e09505a0040f 100644
                                      help_text: defineMessage({id: 'admin.google.EnableMarkdownDesc', defaultMessage: '1. <linkLogin>Log in</linkLogin> to your Google account.\n2. Go to <linkConsole>https://console.developers.google.com</linkConsole>, click <strong>Credentials</strong> in the left hand side.\n 3. Under the <strong>Credentials</strong> header, click <strong>Create credentials</strong>, choose <strong>OAuth client ID</strong> and select <strong>Web Application</strong>.\n 4. Enter "Mattermost - your-company-name" as the <strong>Name</strong>.\n 5. Under <strong>Authorized redirect URIs</strong> enter <strong>"your-mattermost-url/signup/google/complete"</strong> (example: http://localhost:8065/signup/google/complete). Click <strong>Create</strong>.\n 6. Paste the <strong>Client ID</strong> and <strong>Client Secret</strong> to the fields below, then click <strong>Save</strong>.\n 7. Go to the <linkAPI>Google People API</linkAPI> and click <strong>Enable</strong>.'}), // eslint-disable-line formatjs/enforce-placeholders -- placeholders provided
                                      help_text_markdown: false,
                                      help_text_values: {
-@@ -5592,6 +5593,7 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -5692,6 +5693,7 @@ const AdminDefinition: AdminDefinitionType = {
                                  {
                                      value: Constants.OFFICE365_SERVICE,
                                      display_name: defineMessage({id: 'admin.openid.office365', defaultMessage: 'Entra ID'}),
@@ -854,7 +855,7 @@ index 8d94358b374e..e09505a0040f 100644
                                      help_text: defineMessage({id: 'admin.office365.EnableMarkdownDesc', defaultMessage: '1. <linkLogin>Log in</linkLogin> to your Microsoft account. \n2. In Microsoft, go to <strong>Applications</strong> and <strong>App Registrations</strong> in the left pane.\n3. Select <strong>New registration</strong>, then enter "Mattermost - your-company-name" as the <strong>Application Name</strong>. \n4. Under <strong>Redirect URI</strong>, select <strong>Web</strong>, and enter "your-mattermost-url/signup/office365/complete" as the <strong>Redirect URI</strong>. Select <strong>Register</strong>.\n5. Copy the Microsoft <strong>Application (client) ID</strong> value, and paste it below as the <strong>Client ID</strong> value. \n6. Copy the Microsoft <strong>Directory (tenant) ID</strong> value, and paste it below as the <strong>Directory (tenant) ID</strong> value. \n7. In Microsoft, create a new client secret. Copy the resulting client secret value, and paste it below as the <strong>Client Secret</strong> value. Select <strong>Save</strong>.'}), // eslint-disable-line formatjs/enforce-placeholders -- placeholders provided
                                      help_text_markdown: false,
                                      help_text_values: {
-@@ -5853,9 +5855,7 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -5946,9 +5948,7 @@ const AdminDefinition: AdminDefinitionType = {
                  url: 'authentication/openid',
                  isDiscovery: true,
                  title: defineMessage({id: 'admin.sidebar.openid', defaultMessage: 'OpenID Connect'}),

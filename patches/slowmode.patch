@@ -56,10 +56,10 @@ Mattermax-Patch: slowmode.patch
  create mode 100644 webapp/platform/types/src/channel_posting_rules.ts
 
 diff --git a/server/channels/api4/api.go b/server/channels/api4/api.go
-index 0010bee21aba..b90460e2d9e8 100644
+index aac68e02f1a5..5e5610c5667e 100644
 --- a/server/channels/api4/api.go
 +++ b/server/channels/api4/api.go
-@@ -412,6 +412,7 @@ func Init(srv *app.Server) (*API, error) {
+@@ -404,6 +404,7 @@ func Init(srv *app.Server) (*API, error) {
  	api.InitDrafts()
  	api.InitIPFiltering()
  	api.InitChannelBookmarks()
@@ -588,7 +588,7 @@ index 000000000000..621c35763c11
 +	return model.NewAppError("createPost", "api.post.create_post.slowmode.app_error", map[string]any{"Seconds": secondsLeft}, "", http.StatusTooManyRequests)
 +}
 diff --git a/server/channels/app/command.go b/server/channels/app/command.go
-index f4595b61a54d..9ab6068c557b 100644
+index 318b03f33f27..18d81a4d4743 100644
 --- a/server/channels/app/command.go
 +++ b/server/channels/app/command.go
 @@ -685,6 +685,10 @@ func (a *App) HandleCommandResponse(rctx request.CTX, command *model.Command, ar
@@ -650,10 +650,10 @@ index 000000000000..292d84af9298
 +	}
 +}
 diff --git a/server/channels/app/post.go b/server/channels/app/post.go
-index 9a1191d67c23..becdef96d86b 100644
+index 6d1e987d8f53..a77a21367b4b 100644
 --- a/server/channels/app/post.go
 +++ b/server/channels/app/post.go
-@@ -265,6 +265,12 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
+@@ -290,6 +290,12 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
  		}
  	}
  
@@ -681,10 +681,10 @@ index d78b66f74af9..a46eb96ab6f8 100644
  	}
  
 diff --git a/server/channels/app/server.go b/server/channels/app/server.go
-index 3f67776071ed..b4787f17a89f 100644
+index f8a633527bb7..9225a12f9fcb 100644
 --- a/server/channels/app/server.go
 +++ b/server/channels/app/server.go
-@@ -128,6 +128,9 @@ type Server struct {
+@@ -129,6 +129,9 @@ type Server struct {
  	clusterLeaderListenerId string
  	loggerLicenseListenerId string
  
@@ -694,7 +694,7 @@ index 3f67776071ed..b4787f17a89f 100644
  	pushNotificationServerLicenseListenerId       string
  	pushNotificationServerClusterLeaderListenerId string
  
-@@ -477,6 +480,13 @@ func NewServer(options ...Option) (*Server, error) {
+@@ -524,6 +527,13 @@ func NewServer(options ...Option) (*Server, error) {
  	}); err != nil {
  		return nil, errors.Wrap(err, "Unable to create opengraphdata cache")
  	}
@@ -709,10 +709,10 @@ index 3f67776071ed..b4787f17a89f 100644
  	s.createPushNotificationsHub(request.EmptyContext(s.Log()))
  
 diff --git a/server/channels/store/retrylayer/retrylayer.go b/server/channels/store/retrylayer/retrylayer.go
-index 861b403935b7..873c1f6bbef4 100644
+index 00bffeb768ec..744ed5786def 100644
 --- a/server/channels/store/retrylayer/retrylayer.go
 +++ b/server/channels/store/retrylayer/retrylayer.go
-@@ -9098,6 +9098,27 @@ func (s *RetryLayerPostStore) GetFlaggedPostsForTeam(userID string, teamID strin
+@@ -9392,6 +9392,27 @@ func (s *RetryLayerPostStore) GetFlaggedPostsForTeam(userID string, teamID strin
  
  }
  
@@ -741,10 +741,10 @@ index 861b403935b7..873c1f6bbef4 100644
  
  	return s.PostStore.GetMaxPostSize()
 diff --git a/server/channels/store/sqlstore/post_store.go b/server/channels/store/sqlstore/post_store.go
-index 7498608113ab..268e6f47a917 100644
+index 280a5788f49b..2539e7383d3c 100644
 --- a/server/channels/store/sqlstore/post_store.go
 +++ b/server/channels/store/sqlstore/post_store.go
-@@ -1545,6 +1545,22 @@ func (s *SqlPostStore) HasAutoResponsePostByUserSince(options model.GetPostsSinc
+@@ -1568,6 +1568,22 @@ func (s *SqlPostStore) HasAutoResponsePostByUserSince(options model.GetPostsSinc
  	return exist, nil
  }
  
@@ -768,10 +768,10 @@ index 7498608113ab..268e6f47a917 100644
  	query := s.postsQuery.
  		OrderBy("Posts.UpdateAt", "Id").
 diff --git a/server/channels/store/store.go b/server/channels/store/store.go
-index 080670e44985..b8938853d831 100644
+index 6b0995d5f045..139cf93c2df0 100644
 --- a/server/channels/store/store.go
 +++ b/server/channels/store/store.go
-@@ -445,6 +445,7 @@ type PostStore interface {
+@@ -495,6 +495,7 @@ type PostStore interface {
  	SearchPostsForUser(rctx request.CTX, paramsList []*model.SearchParams, userID, teamID string, page, perPage int) (*model.PostSearchResults, error)
  	GetOldestEntityCreationTime() (int64, error)
  	HasAutoResponsePostByUserSince(options model.GetPostsSinceOptions, userID string) (bool, error)
@@ -780,10 +780,10 @@ index 080670e44985..b8938853d831 100644
  	SetPostReminder(reminder *model.PostReminder) error
  	GetPostReminders(now int64) ([]*model.PostReminder, error)
 diff --git a/server/channels/store/storetest/mocks/PostStore.go b/server/channels/store/storetest/mocks/PostStore.go
-index 10b4eb529270..dcb5b19f4807 100644
+index c7ac43340616..7b32e91ccb77 100644
 --- a/server/channels/store/storetest/mocks/PostStore.go
 +++ b/server/channels/store/storetest/mocks/PostStore.go
-@@ -371,6 +371,34 @@ func (_m *PostStore) GetFlaggedPostsForTeam(userID string, teamID string, offset
+@@ -372,6 +372,34 @@ func (_m *PostStore) GetFlaggedPostsForTeam(userID string, teamID string, offset
  	return r0, r1
  }
  
@@ -819,10 +819,10 @@ index 10b4eb529270..dcb5b19f4807 100644
  func (_m *PostStore) GetMaxPostSize() int {
  	ret := _m.Called()
 diff --git a/server/channels/store/timerlayer/timerlayer.go b/server/channels/store/timerlayer/timerlayer.go
-index 182c7e660b09..de22e4067480 100644
+index 718522ea80c7..3f8a5c796bde 100644
 --- a/server/channels/store/timerlayer/timerlayer.go
 +++ b/server/channels/store/timerlayer/timerlayer.go
-@@ -7361,6 +7361,22 @@ func (s *TimerLayerPostStore) GetFlaggedPostsForTeam(userID string, teamID strin
+@@ -7585,6 +7585,22 @@ func (s *TimerLayerPostStore) GetFlaggedPostsForTeam(userID string, teamID strin
  	return result, err
  }
  
@@ -846,10 +846,10 @@ index 182c7e660b09..de22e4067480 100644
  	start := time.Now()
  
 diff --git a/server/i18n/en.json b/server/i18n/en.json
-index b5af05dd9110..d5e05926fce4 100644
+index 677996573ed5..f70c5481c00b 100644
 --- a/server/i18n/en.json
 +++ b/server/i18n/en.json
-@@ -3848,6 +3848,11 @@
+@@ -3913,6 +3913,11 @@
      "translation": "Silent posts cannot use persistent notifications.",
      "description": "API error when a post is marked both silent and persistent-notification, which conflict; both are message priority features."
    },
@@ -861,7 +861,7 @@ index b5af05dd9110..d5e05926fce4 100644
    {
      "id": "api.post.create_webhook_post.creating.app_error",
      "translation": "Error creating post.",
-@@ -7644,6 +7649,21 @@
+@@ -7880,6 +7885,21 @@
      "translation": "Failed to record channel member history. Failed to update existing join record",
      "description": "Internal API error when the server fails to close out a user's join record in the channel member history (used for compliance exports)."
    },
@@ -883,7 +883,7 @@ index b5af05dd9110..d5e05926fce4 100644
    {
      "id": "app.cloud.preview_modal_bucket_url_not_configured",
      "translation": "Preview bucket URL is not configured",
-@@ -15211,6 +15231,11 @@
+@@ -17092,6 +17112,11 @@
      "translation": "Invalid user id.",
      "description": "API validation error when saving a channel membership record whose user ID is malformed."
    },
@@ -930,21 +930,21 @@ index 000000000000..5437465a0620
 +	return nil
 +}
 diff --git a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx
-index 547245f02402..dfd73c418350 100644
+index 62ce2cc59e84..f5a663b19eef 100644
 --- a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx
 +++ b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx
-@@ -32,6 +32,7 @@ import {applyWysiwygFormatting} from 'components/advanced_text_editor/wysiwyg_ed
+@@ -32,6 +32,7 @@ import PostBoxIndicator from 'components/advanced_text_editor/post_box_indicator
+ import {applyWysiwygFormatting} from 'components/advanced_text_editor/wysiwyg_editor/apply_wysiwyg_formatting';
  import WysiwygEditor from 'components/advanced_text_editor/wysiwyg_editor/wysiwyg_editor';
  import type {WysiwygEditorHandle} from 'components/advanced_text_editor/wysiwyg_editor/wysiwyg_editor';
- import {makeAsyncComponent} from 'components/async_load';
 +import {useSlowmodeNotice} from 'components/channel_posting_rules/use_slowmode';
  import AutoHeightSwitcher from 'components/common/auto_height_switcher';
- import useDidUpdate from 'components/common/hooks/useDidUpdate';
- import useGetAgentsBridgeEnabled from 'components/common/hooks/useGetAgentsBridgeEnabled';
-@@ -447,9 +448,11 @@ const AdvancedTextEditor = ({
-         additionalControl: burnOnReadAdditionalControl,
-         isBurnOnReadSendable: burnOnReadSendable,
-     } = useBurnOnRead(draft, handleDraftChange, focusTextbox, showPreview, false);
+ import {useChannelManagementAccess} from 'components/common/hooks/useChannelManagementAccess';
+ import {useChannelWriteAccess} from 'components/common/hooks/useChannelWriteAccess';
+@@ -489,9 +490,11 @@ const AdvancedTextEditor = ({
+         defaultMessage: 'Burn-on-read messages can’t have attributes',
+         description: 'Tooltip on the disabled button for adding attributes in the message composer while the message being written is set to burn-on-read.',
+     }) : undefined;
 +    const slowmodeNotice = useSlowmodeNotice(channelId, isInEditMode);
 +    const composerError = postError || slowmodeNotice;
      const [handleSubmit, errorClass] = useSubmit(
@@ -954,7 +954,7 @@ index 547245f02402..dfd73c418350 100644
          channelId,
          rootId,
          serverError,
-@@ -1011,7 +1014,7 @@ const AdvancedTextEditor = ({
+@@ -1096,7 +1099,7 @@ const AdvancedTextEditor = ({
                  <MessageWithMentionsFooter/>
              )}
              <Footer
@@ -1747,10 +1747,10 @@ index 000000000000..7ecc67b3059b
 +    );
 +}
 diff --git a/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx b/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx
-index 5b9140bf2e63..d523621669f2 100644
+index c52f66e53e34..e15a66e03ab0 100644
 --- a/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx
 +++ b/webapp/channels/src/components/channel_settings_modal/channel_settings_modal.tsx
-@@ -21,6 +21,7 @@ import {haveIChannelPermission, haveISystemPermission} from 'mattermost-redux/se
+@@ -22,6 +22,7 @@ import {haveIChannelPermissionRBACOnly, haveISystemPermission, isChannelManageme
  import {getBasePath, isChannelAccessControlEnabled} from 'selectors/general';
  import {getChannelSettingsTabs} from 'selectors/plugins';
  
@@ -1758,7 +1758,7 @@ index 5b9140bf2e63..d523621669f2 100644
  import type {Tab as SidebarTab} from 'components/settings_sidebar/settings_sidebar';
  import {normalizePluginIcon} from 'components/settings_sidebar/settings_sidebar';
  
-@@ -54,6 +55,7 @@ const BuiltInTabIds = {
+@@ -68,6 +69,7 @@ const BuiltInTabIds = {
      ACCESS_RULES: 'access_rules',
      PERMISSIONS_POLICY: 'permissions_policy',
      CONFIGURATION: 'configuration',
@@ -1766,15 +1766,15 @@ index 5b9140bf2e63..d523621669f2 100644
      ARCHIVE: 'archive',
  } as const;
  type BuiltInTabId = typeof BuiltInTabIds[keyof typeof BuiltInTabIds];
-@@ -149,6 +151,7 @@ function ChannelSettingsModal({channelId, isOpen, onExited, focusOriginElement}:
+@@ -193,6 +195,7 @@ function ChannelSettingsModalBody({channel, isOpen, onExited, focusOriginElement
      const canManageJoinLeaveMessages = !isDMorGM && canManageChannelProperties;
      const shouldShowConfigurationTab = canManageBanner || canManageChannelTranslation || canManageSharedChannels || canManageJoinLeaveMessages;
      const shouldShowInfoTab = canManageChannelProperties;
 +    const shouldShowModerationTab = useSelector((state: GlobalState) => !isDMorGM && haveIChannelPermission(state, channel.team_id, channel.id, Permissions.MANAGE_CHANNEL_ROLES));
  
      const canArchivePrivateChannels = useSelector((state: GlobalState) =>
-         haveIChannelPermission(state, channel.team_id, channel.id, Permissions.DELETE_PRIVATE_CHANNEL),
-@@ -242,6 +245,13 @@ function ChannelSettingsModal({channelId, isOpen, onExited, focusOriginElement}:
+         haveIChannelPermissionRBACOnly(state, channel.team_id, channel.id, Permissions.DELETE_PRIVATE_CHANNEL),
+@@ -301,6 +304,13 @@ function ChannelSettingsModalBody({channel, isOpen, onExited, focusOriginElement
                  iconTitle: formatMessage({id: 'generic_icons.settings', defaultMessage: 'Settings Icon'}),
                  display: shouldShowConfigurationTab,
              },
@@ -1787,8 +1787,8 @@ index 5b9140bf2e63..d523621669f2 100644
 +            },
              {
                  name: BuiltInTabIds.ARCHIVE,
-                 uiName: formatMessage({id: 'channel_settings.tab.archive', defaultMessage: 'Archive Channel'}),
-@@ -256,6 +266,7 @@ function ChannelSettingsModal({channelId, isOpen, onExited, focusOriginElement}:
+                 uiName: formatMessage(messages.archiveTab[channelKind]),
+@@ -316,6 +326,7 @@ function ChannelSettingsModalBody({channel, isOpen, onExited, focusOriginElement
          shouldShowAccessRulesTab,
          shouldShowPermissionsPolicyTab,
          shouldShowConfigurationTab,
@@ -1796,7 +1796,7 @@ index 5b9140bf2e63..d523621669f2 100644
          shouldShowArchiveTab,
      ]);
  
-@@ -413,6 +424,14 @@ function ChannelSettingsModal({channelId, isOpen, onExited, focusOriginElement}:
+@@ -478,6 +489,14 @@ function ChannelSettingsModalBody({channel, isOpen, onExited, focusOriginElement
              return renderPermissionsPolicyTab();
          case BuiltInTabIds.CONFIGURATION:
              return renderConfigurationTab();
@@ -1812,10 +1812,10 @@ index 5b9140bf2e63..d523621669f2 100644
              return renderArchiveTab();
          default: {
 diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
-index eb81ec9cf0c0..7fc13e4fe668 100644
+index 5b567e2a43d9..ce51e9593267 100644
 --- a/webapp/channels/src/i18n/en.json
 +++ b/webapp/channels/src/i18n/en.json
-@@ -20199,6 +20199,30 @@
+@@ -21071,6 +21071,30 @@
      "defaultMessage": "Thread reply notifications",
      "description": "Section heading in the channel notification preferences modal for thread reply notification options."
    },
@@ -1846,9 +1846,9 @@ index eb81ec9cf0c0..7fc13e4fe668 100644
    "channel_select.placeholder": {
      "defaultMessage": "--- Select a channel ---",
      "description": "Default (unselected) option of a channel dropdown in integration settings forms; the dashes are decorative."
-@@ -20447,6 +20471,14 @@
-     "defaultMessage": "Channel Settings",
-     "description": "Title of the Channel Settings modal."
+@@ -21427,6 +21451,14 @@
+     "defaultMessage": "Board Settings",
+     "description": "Title of the Channel Settings modal. This is the wording used when the channel is a board."
    },
 +  "channel_settings.moderation.slowmode.heading": {
 +    "defaultMessage": "Slowmode",
@@ -1858,10 +1858,10 @@ index eb81ec9cf0c0..7fc13e4fe668 100644
 +    "defaultMessage": "Members must wait this long between messages, including replies. Channel admins, team admins and system admins are exempt.",
 +    "description": "Help text under the slowmode setting in the channel settings Moderation tab, explaining who it applies to."
 +  },
-   "channel_settings.permissions_policy.action.create_bor": {
-     "defaultMessage": "Create burn-on-read message",
-     "description": "Permission action in the channel Permissions Policy rule editor; allows sending burn-on-read messages."
-@@ -20791,6 +20823,14 @@
+   "channel_settings.permissions_policy.action.channel_management_access": {
+     "defaultMessage": "Manage channel",
+     "description": ""
+@@ -21919,6 +21951,14 @@
      "defaultMessage": "Membership Policy",
      "description": "Tab name in the Channel Settings modal sidebar for attribute-based membership access rules; compact."
    },
@@ -1877,7 +1877,7 @@ index eb81ec9cf0c0..7fc13e4fe668 100644
      "defaultMessage": "Permissions Policy",
      "description": "Tab name in the Channel Settings modal sidebar for per-channel permission rules; compact."
 diff --git a/webapp/platform/client/src/client4.ts b/webapp/platform/client/src/client4.ts
-index f730e72d1b9f..13cdb04eae51 100644
+index d80e25951ae5..0c7af8995a52 100644
 --- a/webapp/platform/client/src/client4.ts
 +++ b/webapp/platform/client/src/client4.ts
 @@ -12,6 +12,7 @@ import type {UserAutocomplete, AutocompleteSuggestion} from '@mattermost/types/a
@@ -1888,7 +1888,7 @@ index f730e72d1b9f..13cdb04eae51 100644
  import type {
      Channel,
      ChannelJoinRequest,
-@@ -2245,6 +2246,20 @@ export default class Client4 {
+@@ -2251,6 +2252,20 @@ export default class Client4 {
          );
      };
  

@@ -11,10 +11,10 @@ Mattermax-Patch: unlock-managed-channel-categories.patch
  3 files changed, 33 insertions(+), 20 deletions(-)
 
 diff --git a/server/channels/api4/channel.go b/server/channels/api4/channel.go
-index 1a2a50a92d26..a295bc0dd5ab 100644
+index 41dd2089c15d..e9816741f51f 100644
 --- a/server/channels/api4/channel.go
 +++ b/server/channels/api4/channel.go
-@@ -695,7 +695,7 @@ func patchChannel(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -675,7 +675,7 @@ func patchChannel(c *Context, w http.ResponseWriter, r *http.Request) {
  	}
  
  	if updatingManagedCategory {
@@ -23,7 +23,7 @@ index 1a2a50a92d26..a295bc0dd5ab 100644
  			if ok, _ := c.App.SessionHasPermissionToChannel(c.AppContext, *c.AppContext.Session(), c.Params.ChannelId, model.PermissionManageChannelRoles); !ok {
  				c.Err = model.NewAppError("patchChannel", "api.channel.patch_update_channel.cannot_update_managed_category.app_error", nil, "", http.StatusForbidden)
  				return
-@@ -719,7 +719,7 @@ func patchChannel(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -713,7 +713,7 @@ func patchChannel(c *Context, w http.ResponseWriter, r *http.Request) {
  	}
  
  	if updatingManagedCategory {
@@ -32,7 +32,7 @@ index 1a2a50a92d26..a295bc0dd5ab 100644
  			c.Logger.Info("Managed category update ignored: feature not available")
  		} else {
  			name := *patch.ManagedCategoryName
-@@ -3456,11 +3456,6 @@ func getManagedCategories(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -3613,11 +3613,6 @@ func getManagedCategories(c *Context, w http.ResponseWriter, r *http.Request) {
  
  	teamID := c.Params.TeamId
  
@@ -45,10 +45,10 @@ index 1a2a50a92d26..a295bc0dd5ab 100644
  	if appErr != nil {
  		c.Err = appErr
 diff --git a/server/channels/api4/channel_test.go b/server/channels/api4/channel_test.go
-index de22ebdc969e..69f68590b709 100644
+index add3d4ce3af5..927f314abf3e 100644
 --- a/server/channels/api4/channel_test.go
 +++ b/server/channels/api4/channel_test.go
-@@ -818,21 +818,33 @@ func TestCreateChannelManagedCategory(t *testing.T) {
+@@ -920,21 +920,33 @@ func TestCreateChannelManagedCategory(t *testing.T) {
  	client := th.Client
  	team := th.BasicTeam
  
@@ -85,7 +85,7 @@ index de22ebdc969e..69f68590b709 100644
  	})
  
  	t.Run("should ignore managed category when feature is disabled", func(t *testing.T) {
-@@ -9405,10 +9417,20 @@ func TestGetManagedCategories(t *testing.T) {
+@@ -10455,10 +10467,20 @@ func TestGetManagedCategories(t *testing.T) {
  	}).InitBasic(t)
  	client := th.Client
  
@@ -109,7 +109,7 @@ index de22ebdc969e..69f68590b709 100644
  	})
  
  	t.Run("should return empty map when no managed categories exist", func(t *testing.T) {
-@@ -9510,7 +9532,7 @@ func TestPatchChannelManagedCategory(t *testing.T) {
+@@ -10560,7 +10582,7 @@ func TestPatchChannelManagedCategory(t *testing.T) {
  		CheckForbiddenStatus(t, resp)
  	})
  
@@ -118,7 +118,7 @@ index de22ebdc969e..69f68590b709 100644
  		removeLicense()
  
  		channel := th.CreatePublicChannel(t)
-@@ -9520,17 +9542,13 @@ func TestPatchChannelManagedCategory(t *testing.T) {
+@@ -10570,17 +10592,13 @@ func TestPatchChannelManagedCategory(t *testing.T) {
  		_, _, err := client.PatchChannel(context.Background(), channel.Id, patch)
  		require.NoError(t, err)
  
@@ -138,10 +138,10 @@ index de22ebdc969e..69f68590b709 100644
  
  	t.Run("should silently ignore when feature is disabled", func(t *testing.T) {
 diff --git a/server/channels/app/channel.go b/server/channels/app/channel.go
-index a32191dd24cd..827f446b17fa 100644
+index b62f83be77ce..b1f6bd40be94 100644
 --- a/server/channels/app/channel.go
 +++ b/server/channels/app/channel.go
-@@ -336,7 +336,7 @@ func (a *App) CreateChannel(rctx request.CTX, channel *model.Channel, addMember
+@@ -348,7 +348,7 @@ func (a *App) CreateChannel(rctx request.CTX, channel *model.Channel, addMember
  	}
  
  	if channel.ManagedCategoryName != "" {

@@ -10,7 +10,7 @@ Mattermax-Patch: fix-mfa-switch-title.patch
  1 file changed, 1 insertion(+), 2 deletions(-)
 
 diff --git a/webapp/channels/src/components/claim/components/email_to_oauth.tsx b/webapp/channels/src/components/claim/components/email_to_oauth.tsx
-index 6b60855b5cd2..1ade80b9a1bb 100644
+index 8ddfd702282c..e53770b98a7f 100644
 --- a/webapp/channels/src/components/claim/components/email_to_oauth.tsx
 +++ b/webapp/channels/src/components/claim/components/email_to_oauth.tsx
 @@ -78,8 +78,7 @@ const EmailToOAuth = (props: Props) => {

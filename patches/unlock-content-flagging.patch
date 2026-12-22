@@ -14,7 +14,7 @@ Mattermax-Patch: unlock-content-flagging.patch
  6 files changed, 110 insertions(+), 30 deletions(-)
 
 diff --git a/server/channels/api4/content_flagging.go b/server/channels/api4/content_flagging.go
-index e5166ed173f0..5cad87990ee5 100644
+index 386bc975d1d1..1b2b11932e06 100644
 --- a/server/channels/api4/content_flagging.go
 +++ b/server/channels/api4/content_flagging.go
 @@ -37,19 +37,7 @@ func (api *API) InitContentFlagging() {
@@ -37,7 +37,7 @@ index e5166ed173f0..5cad87990ee5 100644
  	contentFlaggingEnabled := c.App.Config().ContentFlaggingSettings.EnableContentFlagging
  	if contentFlaggingEnabled == nil || !*contentFlaggingEnabled {
  		c.Err = model.NewAppError("requireContentFlaggingEnabled", "api.data_spillage.error.disabled", nil, "", http.StatusNotImplemented)
-@@ -481,11 +469,6 @@ func keepRemoveFlaggedPostChecks(c *Context, r *http.Request) (*model.FlagConten
+@@ -493,11 +481,6 @@ func keepRemoveFlaggedPostChecks(c *Context, r *http.Request) (*model.FlagConten
  }
  
  func saveContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -49,7 +49,7 @@ index e5166ed173f0..5cad87990ee5 100644
  	var config model.ContentFlaggingSettingsRequest
  	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
  		c.SetInvalidParamWithErr("config", err)
-@@ -517,11 +500,6 @@ func saveContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Requ
+@@ -529,11 +512,6 @@ func saveContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Requ
  }
  
  func getContentFlaggingSettings(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -183,10 +183,10 @@ index f0ac0de17195..c61209186aea 100644
 +	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 +}
 diff --git a/server/config/client.go b/server/config/client.go
-index 99257feb3a4e..248eac486898 100644
+index 168c06f8779b..a69f81fa9de3 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -163,6 +163,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -204,6 +204,7 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["DelayChannelAutocomplete"] = strconv.FormatBool(*c.ExperimentalSettings.DelayChannelAutocomplete)
  	props["YoutubeReferrerPolicy"] = strconv.FormatBool(*c.ExperimentalSettings.YoutubeReferrerPolicy)
  	props["UniqueEmojiReactionLimitPerPost"] = strconv.FormatInt(int64(*c.ServiceSettings.UniqueEmojiReactionLimitPerPost), 10)
@@ -194,7 +194,7 @@ index 99257feb3a4e..248eac486898 100644
  
  	props["EnableAttributeBasedAccessControl"] = strconv.FormatBool(*c.AccessControlSettings.EnableAttributeBasedAccessControl)
  	props["EnableUserManagedAttributes"] = strconv.FormatBool(*c.AccessControlSettings.EnableUserManagedAttributes)
-@@ -231,7 +232,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -271,7 +272,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  			props["MobileEnableSecureFilePreview"] = strconv.FormatBool(*c.NativeAppSettings.MobileEnableSecureFilePreview)
  			props["MobileAllowPdfLinkNavigation"] = strconv.FormatBool(*c.NativeAppSettings.MobileAllowPdfLinkNavigation)
  
@@ -203,10 +203,10 @@ index 99257feb3a4e..248eac486898 100644
  			if c.FeatureFlags.AutoTranslation {
  				props["AutoTranslationLanguages"] = strings.Join(*c.AutoTranslationSettings.TargetLanguages, ",")
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index ce739071a093..9e611558b240 100644
+index 5ddb5f33a42a..6e8853f0cb08 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -117,6 +117,22 @@ func TestGetClientConfig(t *testing.T) {
+@@ -116,6 +116,22 @@ func TestGetClientConfig(t *testing.T) {
  			},
  			nil,
  		},
@@ -230,10 +230,10 @@ index ce739071a093..9e611558b240 100644
  			"licensed, but not for theme management",
  			&model.Config{
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index e0967faef5ec..119d791a470b 100644
+index 66c4e4619faf..a2caee8e2ebb 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -4146,7 +4146,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -4221,7 +4221,6 @@ const AdminDefinition: AdminDefinitionType = {
                  title: defineMessage({id: 'admin.sidebar.dataSpillage', defaultMessage: 'Data Spillage Handling'}),
                  searchableStrings: dataSpillageSearchableStrings,
                  isHidden: it.any(

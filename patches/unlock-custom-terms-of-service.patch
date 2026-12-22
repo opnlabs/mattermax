@@ -8,7 +8,7 @@ Mattermax-Patch: unlock-custom-terms-of-service.patch
  server/channels/api4/terms_of_service.go      |   5 -
  server/channels/api4/terms_of_service_test.go |  40 ++++-
  server/config/client.go                       |   7 +-
- server/config/client_test.go                  |  15 ++
+ server/config/client_test.go                  |  16 ++
  .../admin_console/admin_definition.tsx        |   1 -
  .../__snapshots__/admin_sidebar.test.tsx.snap | 152 ++++++++++++++++++
  .../custom_terms_of_service_settings.test.tsx |   4 -
@@ -16,7 +16,7 @@ Mattermax-Patch: unlock-custom-terms-of-service.patch
  .../src/selectors/entities/users.test.ts      |   2 +-
  .../src/selectors/entities/users.ts           |   7 +-
  .../src/selectors/admin_console.test.tsx      |  13 ++
- 11 files changed, 221 insertions(+), 30 deletions(-)
+ 11 files changed, 222 insertions(+), 30 deletions(-)
 
 diff --git a/server/channels/api4/terms_of_service.go b/server/channels/api4/terms_of_service.go
 index cfbfb24e98e9..b1e869538f8b 100644
@@ -89,11 +89,11 @@ index cd130bae0782..0d5cc7549dc4 100644
 +	assert.NotZero(t, me.TermsOfServiceCreateAt)
 +}
 diff --git a/server/config/client.go b/server/config/client.go
-index 842f04552728..321dd2c879df 100644
+index f761619dfdac..9d8fdd353e87 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -360,6 +360,8 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
- 	props["MobilePreventScreenCapture"] = strconv.FormatBool(*c.NativeAppSettings.MobilePreventScreenCapture)
+@@ -371,6 +371,8 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
+ 	props["MobileEnableBiometrics"] = strconv.FormatBool(*c.NativeAppSettings.MobileEnableBiometrics)
  	props["MobileJailbreakProtection"] = strconv.FormatBool(*c.NativeAppSettings.MobileJailbreakProtection)
  	props["ExperimentalEnableWatermark"] = strconv.FormatBool(*c.ExperimentalSettings.EnableWatermark)
 +	props["EnableCustomTermsOfService"] = strconv.FormatBool(*c.SupportSettings.CustomTermsOfServiceEnabled)
@@ -101,7 +101,7 @@ index 842f04552728..321dd2c879df 100644
  
  	if license != nil {
  		if *license.Features.LDAP {
-@@ -372,11 +374,6 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
+@@ -383,11 +385,6 @@ func GenerateLimitedClientConfig(c *model.Config, telemetryID string, license *m
  			props["SamlLoginButtonText"] = *c.SamlSettings.LoginButtonText
  		}
  
@@ -114,11 +114,11 @@ index 842f04552728..321dd2c879df 100644
  			// MM-48727: enable SSO options for free cloud - not in self hosted
  			*license.Features.GoogleOAuth = true
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index ddf7720b4608..2914dd0d3c70 100644
+index 017f2f1ee49d..211c25f7f2d7 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -1088,6 +1088,21 @@ func TestGetLimitedClientConfig(t *testing.T) {
- 				"WebsocketSecurePort":              "443",
+@@ -1046,6 +1046,22 @@ func TestGetLimitedClientConfig(t *testing.T) {
+ 				"HideGuestTags",
  			},
  		},
 +		{
@@ -135,15 +135,16 @@ index ddf7720b4608..2914dd0d3c70 100644
 +				"EnableCustomTermsOfService":             "true",
 +				"CustomTermsOfServiceReAcceptancePeriod": "30",
 +			},
++			nil,
 +		},
  		{
  			"password settings",
  			&model.Config{
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index bc1221512075..f745e1712e5b 100644
+index 4f62f52d401b..e39a31aee686 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -6596,7 +6596,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -6689,7 +6689,6 @@ const AdminDefinition: AdminDefinitionType = {
                  title: defineMessage({id: 'admin.sidebar.customTermsOfService', defaultMessage: 'Custom Terms of Service'}),
                  searchableStrings: customTermsOfServiceSearchableStrings,
                  isHidden: it.any(
@@ -152,10 +153,10 @@ index bc1221512075..f745e1712e5b 100644
                  ),
                  isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.COMPLIANCE.CUSTOM_TERMS_OF_SERVICE)),
 diff --git a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-index d3402fe5ff44..6d3f645a63bf 100644
+index 677c79d06342..e1ccc2465a36 100644
 --- a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
 +++ b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-@@ -2012,6 +2012,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -2006,6 +2006,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -181,7 +182,7 @@ index d3402fe5ff44..6d3f645a63bf 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.custom_terms_of_service_feature_discovery"
-@@ -3911,6 +3930,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -3880,6 +3899,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -207,7 +208,7 @@ index d3402fe5ff44..6d3f645a63bf 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.custom_terms_of_service_feature_discovery"
-@@ -5795,6 +5833,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -5739,6 +5777,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -233,7 +234,7 @@ index d3402fe5ff44..6d3f645a63bf 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.custom_terms_of_service_feature_discovery"
-@@ -7601,6 +7658,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -7539,6 +7596,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -259,7 +260,7 @@ index d3402fe5ff44..6d3f645a63bf 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.custom_terms_of_service_feature_discovery"
-@@ -9388,6 +9464,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -9320,6 +9396,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -285,7 +286,7 @@ index d3402fe5ff44..6d3f645a63bf 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.custom_terms_of_service_feature_discovery"
-@@ -11284,6 +11379,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -11210,6 +11305,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -311,7 +312,7 @@ index d3402fe5ff44..6d3f645a63bf 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.custom_terms_of_service_feature_discovery"
-@@ -13071,6 +13185,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -12991,6 +13105,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -337,7 +338,7 @@ index d3402fe5ff44..6d3f645a63bf 100644
                            <li
                              class="sidebar-section"
                              data-testid="compliance.custom_terms_of_service_feature_discovery"
-@@ -16552,6 +16685,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -16460,6 +16593,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>

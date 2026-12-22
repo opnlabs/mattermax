@@ -1057,10 +1057,10 @@ index 3d6423a11a0c..0bbb2f7c5de1 100644
                          !this.state.shouldShowLoadingSpinner &&
                          !this.state.hasSuggestions &&
 diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
-index dc94043969d1..23cab9f32e6b 100644
+index 4fd350511396..8b71b273502f 100644
 --- a/webapp/channels/src/i18n/en.json
 +++ b/webapp/channels/src/i18n/en.json
-@@ -21471,6 +21471,74 @@
+@@ -22671,6 +22671,74 @@
      "defaultMessage": "You",
      "description": "Pronoun substituted for the current user's own username inside combined join/leave system messages (e.g. 'You joined the channel'); subject position."
    },
@@ -1132,10 +1132,10 @@ index dc94043969d1..23cab9f32e6b 100644
 +    "defaultMessage": "Set status: Online",
 +    "description": "Command palette entry (Ctrl/Cmd+K then >) that sets the user's availability to Online."
 +  },
-   "commercial_support_modal.description": {
-     "defaultMessage": "If you're experiencing issues, <supportLink>submit a support ticket</supportLink>. To help with troubleshooting, it's recommended to download the Support Packet below that includes more details about your Mattermost environment.",
-     "description": "Intro paragraph of the Commercial Support modal; <supportLink> tags wrap the clickable phrase that opens the support ticket site."
-@@ -28283,6 +28351,14 @@
+   "commercial_support_modal.basic_contents.description": {
+     "defaultMessage": "Server version, license details, system diagnostics, sanitized configuration, usage counts, job status, permissions, plugin list, database schema, and performance profiles. Does not include message content.",
+     "description": "Helper text under the mandatory 'Basic contents' checkbox in the Commercial Support modal, summarizing what the Support Packet always includes; 'Support Packet' is a product term."
+@@ -29851,6 +29919,14 @@
      "defaultMessage": "Quarantined messages will be sent to Content Reviewers for review.",
      "description": "Explanatory subtitle of the quarantine message modal; 'Content Reviewers' is a moderation role."
    },

@@ -5,6 +5,7 @@ server/channels/api4/doc.go
 server/channels/api4/health_dashboard_test.go
 server/channels/api4/job_test.go
 server/channels/api4/plugin_test.go
+server/channels/api4/properties_test.go
 server/channels/api4/user.go
 server/channels/api4/user_test.go
 server/channels/app/admin_test.go
@@ -22,7 +23,10 @@ server/channels/app/imports/import_validators_test.go
 server/channels/app/migration_test.go
 server/channels/app/notification_email_test.go
 server/channels/app/onboarding_test.go
+server/channels/app/platform/log.go
 server/channels/app/platform/support_packet.go
+server/channels/app/plugin_install_test.go
+server/channels/app/plugin_reattach_test.go
 server/channels/app/plugin_signature_test.go
 server/channels/app/post.go
 server/channels/app/post_metadata_test.go
@@ -61,6 +65,7 @@ server/cmd/mmctl/commands/auth.go
 server/cmd/mmctl/commands/completion.go
 server/cmd/mmctl/commands/config.go
 server/cmd/mmctl/commands/export.go
+server/cmd/mmctl/commands/health_test.go
 server/cmd/mmctl/commands/job.go
 server/cmd/mmctl/commands/ldap.go
 server/cmd/mmctl/commands/plugin.go
@@ -85,6 +90,9 @@ server/cmd/mmctl/docs/mmctl_ldap_idmigrate.rst
 server/cmd/mmctl/docs/mmctl_plugin_add.rst
 server/cmd/mmctl/docs/mmctl_plugin_delete.rst
 server/cmd/mmctl/docs/mmctl_plugin_enable.rst
+server/cmd/mmctl/docs/mmctl_plugin_keys.rst
+server/cmd/mmctl/docs/mmctl_plugin_keys_add.rst
+server/cmd/mmctl/docs/mmctl_plugin_keys_delete.rst
 server/cmd/mmctl/docs/mmctl_plugin_list.rst
 server/cmd/mmctl/docs/mmctl_system_supportpacket.rst
 server/cmd/mmctl/docs/mmctl_system_version.rst
@@ -138,6 +146,7 @@ server/public/model/license_test.go
 server/public/model/manifest.go
 server/public/model/marketplace_plugin.go
 server/public/model/packet_metadata.go
+server/public/model/plugin_valid_test.go
 server/public/model/post.go
 server/public/model/product_notices.go
 server/public/model/property_value.go
@@ -243,6 +252,8 @@ webapp/channels/src/components/admin_console/plugin_management/plugin_management
 webapp/channels/src/components/admin_console/push_settings.tsx
 webapp/channels/src/components/admin_console/remove_upsell_pages.ts
 webapp/channels/src/components/admin_console/schema_admin_settings.tsx
+webapp/channels/src/components/admin_console/server_logs/log_row.test.tsx
+webapp/channels/src/components/admin_console/server_logs/log_row.tsx
 webapp/channels/src/components/admin_console/session_length_settings.tsx
 webapp/channels/src/components/admin_console/system_properties/user_properties_dot_menu.tsx
 webapp/channels/src/components/admin_console/system_roles/system_role/__snapshots__/system_role_permissions.test.tsx.snap
@@ -267,7 +278,6 @@ webapp/channels/src/components/cloud_preview_modal/cloud_preview_modal_controlle
 webapp/channels/src/components/cloud_preview_modal/preview_modal_content.test.tsx
 webapp/channels/src/components/cloud_preview_modal/preview_modal_content_controller.test.tsx
 webapp/channels/src/components/cloud_preview_modal/preview_modal_content_data.ts
-webapp/channels/src/components/commercial_support_modal/__snapshots__/commercial_support_modal.test.tsx.snap
 webapp/channels/src/components/commercial_support_modal/commercial_support_modal.tsx
 webapp/channels/src/components/common/__snapshots__/site_name_and_description.test.tsx.snap
 webapp/channels/src/components/common/site_name_and_description.test.tsx
@@ -281,6 +291,8 @@ webapp/channels/src/components/error_page/error_page.tsx
 webapp/channels/src/components/error_page/error_title.tsx
 webapp/channels/src/components/global_header/center_controls/user_guide_dropdown/user_guide_dropdown.test.tsx
 webapp/channels/src/components/global_header/center_controls/user_guide_dropdown/user_guide_dropdown.tsx
+webapp/channels/src/components/global_header/left_controls/product_branding/product_branding.test.tsx
+webapp/channels/src/components/global_header/left_controls/product_branding/product_branding.tsx
 webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_about_menuitem.test.tsx
 webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_about_menuitem.tsx
 webapp/channels/src/components/global_header/left_controls/switch_product_menu/switch_product_edition_menuitem.tsx
@@ -348,6 +360,7 @@ webapp/channels/src/components/system_notice/__snapshots__/system_notice.test.ts
 webapp/channels/src/components/team_members_dropdown/team_members_dropdown.tsx
 webapp/channels/src/components/unreads_status_handler/unreads_status_handler.test.tsx
 webapp/channels/src/components/unreads_status_handler/unreads_status_handler.tsx
+webapp/channels/src/components/user_settings/display/manage_languages/manage_languages.test.tsx
 webapp/channels/src/components/user_settings/display/manage_languages/manage_languages.tsx
 webapp/channels/src/components/user_settings/notifications/desktop_and_mobile_notification_setting/notification_permission_section_notice/notification_permission_denied_section_notice.tsx
 webapp/channels/src/components/user_settings/notifications/desktop_and_mobile_notification_setting/notification_permission_section_notice/notification_permission_desktop_denied_section_notice.tsx
@@ -404,11 +417,14 @@ webapp/channels/src/utils/__snapshots__/message_html_to_component.test.tsx.snap
 webapp/channels/src/utils/constants.tsx
 webapp/channels/src/utils/markdown/link_only_renderer.test.tsx
 webapp/channels/src/utils/message_html_to_component.test.tsx
+webapp/channels/src/utils/paste.test.tsx
 webapp/channels/src/utils/performance_telemetry/platform_detection.test.ts
 webapp/channels/src/utils/text_formatting.test.ts
 webapp/channels/src/utils/text_formatting.tsx
 webapp/channels/src/utils/text_formatting_imgs.test.ts
+webapp/channels/src/utils/turndown.ts
 webapp/channels/webpack.config.js
 webapp/platform/client/src/websocket_messages.ts
 webapp/platform/shared/build/webpack-web-app-externals.cjs
+webapp/platform/shared/src/types/global/isolated_frames.ts
 webapp/platform/types/src/product_notices.ts

@@ -237,15 +237,17 @@ gains the provider, the hint and Enter handling. No server change.
 
 ### quote-reply.patch
 
-2026-11-13. Add "Quote reply" (shortcut Q) to the post menu. It inserts a
-Markdown quote of the post (first 5 lines, "[attachment]" when files are
-attached), credited to the author's display name, with a link to the original,
-into the channel's composer, or the thread's composer in a thread, and focuses
-it without opening a thread. New files under `components/quote_reply/`;
-`advanced_text_editor.tsx` registers its composer with one hook call, and
-`dot_menu` adds the item and shortcut. No server change. The author name is
-Markdown-escaped and its newlines become spaces before it goes into the
-attribution line.
+2026-12-22. Turn upstream's "Quote" post menu item (shortcut Q, added in
+12.2) into "Quote reply": instead of the whole message, it quotes the first 5
+lines ("[attachment]" when files are attached), credited to the author's
+display name, with a link to the original. The quote goes into the channel's
+composer, or the thread's composer in a thread, through upstream's
+`quoteTextFromPost`. `components/quote_reply/quote_reply.ts` builds the text,
+`dot_menu/index.ts` binds it in place of `quoteTextFromPost`, and `dot_menu.tsx`
+renames the item. Upstream's "Quote selection" button is unchanged. No server
+change. The author name is Markdown-escaped and its newlines become spaces
+before it goes into the attribution line. Posts without text can't be quoted,
+as upstream.
 
 ### voice-messages.patch
 
@@ -348,7 +350,9 @@ Attributes, Classification Markings, and LDAP attribute sync.
 jailbreak/root protection and the mobile watermark work without a license.
 `config/client.go` sends `MobileEnableBiometrics`,
 `MobilePreventScreenCapture`, `MobileJailbreakProtection` and
-`ExperimentalEnableWatermark` in both client configs, and the System Console
+`ExperimentalEnableWatermark` in the client config; since 12.2 upstream keeps
+`MobilePreventScreenCapture` out of the pre-login (limited) config, so the
+patch sends it after login only (2026-12-22). The System Console
 shows the Mobile Security page and the Enable Mobile Watermark setting without
 a license. The stock Mattermost mobile app reads these four from the client
 config without checking the license. `MobileEnableSecureFilePreview` and
@@ -398,10 +402,13 @@ feature also gated the main server log, so `LogSettings` advanced targets are
 no longer stripped when unlicensed (`RemoveUnlicensedLogTargets` deleted).
 Release note: on upgrade, a server whose config already lists advanced log or
 audit targets (TCP, syslog, extra files) starts writing to them. Gates
-removed in `app/audit.go`, `app/server.go`, `app/delivery_tracking_config.go`,
-`app/platform/log.go`, `config/logger.go`, `config/client.go`
-(`AuditLoggingActive`) and `admin_definition.tsx`. The audit certificate
-upload stays Cloud-only.
+removed in `app/audit.go`, `app/server.go`, `app/platform/log.go`,
+`app/platform/support_packet.go` (the Support Packet's "audit logging
+configured" counts advanced targets) and `admin_definition.tsx`. Since 12.2
+upstream reports audit logging and delivery auditing from the running audit
+logger, so those need no change; `config.IsAuditLoggingActive` keeps its
+upstream license parameter, and Mattermax callers pass true (2026-12-22). The
+audit certificate upload stays Cloud-only.
 
 ### prometheus-metrics.patch
 
@@ -412,7 +419,7 @@ implementation of `einterfaces.MetricsInterface` in package `platform`
 `RegisterMetricsInterface` hook. When `MetricsSettings.Enable` is true,
 `/metrics` is served on the existing metrics port
 (`MetricsSettings.ListenAddress`) beside the upstream pprof and plugin-metrics
-routes. 68 interface methods record; 50 are no-ops: 23 for features that stay
+routes. 69 interface methods record; 50 are no-ops: 23 for features that stay
 enterprise-only (HA cluster, Elasticsearch, Redis cache, replica lag, access
 control, auto-translation) and 27 deferred until their client-supplied labels
 have a bounded mapping. Nothing records while `Enable` is false, except four
@@ -426,7 +433,11 @@ limits are estimates. Keep the whole metrics port private (loopback or a
 private address, firewalled): it also serves pprof and unauthenticated plugin
 metrics. The server logs a warning when it binds all interfaces. Keep
 `FeatureFlags.AggregatePluginMetrics` off, or use plugins that do not export
-Go runtime collectors.
+Go runtime collectors. 2026-12-22: for 12.2,
+`mattermost_websocket_reconnects_total` gains an `origin_client` label and
+`mattermost_websocket_reconnect_failures_total` (reason, is_remote, disconnect
+code, origin client) records failed resumes; reasons other than the server's
+four are recorded as "other".
 
 ### data-retention.patch
 

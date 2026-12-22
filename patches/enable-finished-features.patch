@@ -11,10 +11,10 @@ Mattermax-Patch: enable-finished-features.patch
  2 files changed, 16 insertions(+), 6 deletions(-)
 
 diff --git a/server/public/model/feature_flags.go b/server/public/model/feature_flags.go
-index ed15847daac7..6d50e08538e6 100644
+index 5bae7a23793e..a0465212bccc 100644
 --- a/server/public/model/feature_flags.go
 +++ b/server/public/model/feature_flags.go
-@@ -204,7 +204,7 @@ func (f *FeatureFlags) SetDefaults() {
+@@ -248,7 +248,7 @@ func (f *FeatureFlags) SetDefaults() {
  	f.EnableSyncAllUsersForRemoteCluster = false
  	f.AppsEnabled = false
  	f.NormalizeLdapDNs = false
@@ -23,7 +23,7 @@ index ed15847daac7..6d50e08538e6 100644
  	f.MoveThreadsEnabled = false
  	f.NotificationMonitoring = true
  	f.AttributeValueMasking = true
-@@ -218,7 +218,7 @@ func (f *FeatureFlags) SetDefaults() {
+@@ -263,7 +263,7 @@ func (f *FeatureFlags) SetDefaults() {
  
  	// DEPRECATED: Disabled by default - mobile clients use direct SSO callback flow
  	f.MobileSSOCodeExchange = false
@@ -32,7 +32,7 @@ index ed15847daac7..6d50e08538e6 100644
  
  	f.AutoTranslation = true
  
-@@ -261,7 +261,7 @@ func (f *FeatureFlags) SetDefaults() {
+@@ -310,7 +310,7 @@ func (f *FeatureFlags) SetDefaults() {
  
  	f.EnableMFIPluginSignaturePublicKey = true
  

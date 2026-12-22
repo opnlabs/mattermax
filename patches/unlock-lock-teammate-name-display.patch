@@ -7,18 +7,18 @@ Mattermax-Patch: unlock-lock-teammate-name-display.patch
 ---
  .../admin_console/admin_definition.tsx        |  1 -
  ...nition_lock_teammate_name_display.test.tsx | 15 +++++++
- .../user_settings/display/index.test.tsx      | 44 ++++++++++++++++++-
+ .../user_settings/display/index.test.tsx      | 43 ++++++++++++++++++-
  .../components/user_settings/display/index.ts |  4 +-
  .../src/selectors/entities/preferences.ts     |  5 +--
- .../src/selectors/entities/users.test.ts      | 12 ++---
- 6 files changed, 68 insertions(+), 13 deletions(-)
+ .../src/selectors/entities/users.test.ts      | 12 +++---
+ 6 files changed, 67 insertions(+), 13 deletions(-)
  create mode 100644 webapp/channels/src/components/admin_console/admin_definition_lock_teammate_name_display.test.tsx
 
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 8371e1735cf2..eef195a9a624 100644
+index c1001c9c5315..604c37aec1db 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3025,7 +3025,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3100,7 +3100,6 @@ const AdminDefinition: AdminDefinitionType = {
                              help_text_values: {
                                  strong: (msg: string) => <strong>{msg}</strong>,
                              },
@@ -48,10 +48,10 @@ index 000000000000..84c650d98ac1
 +    expect(setting?.isDisabled).toBeDefined();
 +});
 diff --git a/webapp/channels/src/components/user_settings/display/index.test.tsx b/webapp/channels/src/components/user_settings/display/index.test.tsx
-index 0410c6eebcaf..25d9e20b369b 100644
+index a40a5f7bcd1b..78148a381cf8 100644
 --- a/webapp/channels/src/components/user_settings/display/index.test.tsx
 +++ b/webapp/channels/src/components/user_settings/display/index.test.tsx
-@@ -1,15 +1,20 @@
+@@ -1,17 +1,21 @@
  // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
  // See LICENSE.txt for license information.
  
@@ -60,7 +60,8 @@ index 0410c6eebcaf..25d9e20b369b 100644
  import type {UserProfile} from '@mattermost/types/users';
  
 +import {General, Preferences} from 'mattermost-redux/constants';
-+
+ import {getPreferenceKey} from 'mattermost-redux/utils/preference_utils';
+ 
  import {getLanguageInfo} from 'i18n/i18n';
  import mergeObjects from 'packages/mattermost-redux/test/merge_objects';
 +import {renderWithContext, screen} from 'tests/react_testing_utils';
@@ -73,9 +74,9 @@ index 0410c6eebcaf..25d9e20b369b 100644
  
  describe('components/user_settings/display/index', () => {
      const user = TestHelper.getUserMock({id: 'user_id', locale: 'de'});
-@@ -69,4 +74,41 @@ describe('components/user_settings/display/index', () => {
-         expect(userLocale).toBe('en');
-         expect(getLanguageInfo(userLocale)).toBeDefined();
+@@ -91,4 +95,41 @@ describe('components/user_settings/display/index', () => {
+         const mapStateToProps = makeMapStateToProps();
+         expect(mapStateToProps(state, ownProps).collapseCategoryWithUnreads).toBe('true');
      });
 +
 +    test.each(['false', 'true'])('honors name locking without a license when set to %s', (locked) => {
@@ -116,7 +117,7 @@ index 0410c6eebcaf..25d9e20b369b 100644
 +    });
  });
 diff --git a/webapp/channels/src/components/user_settings/display/index.ts b/webapp/channels/src/components/user_settings/display/index.ts
-index e6122bc0db5c..2edf13b2859c 100644
+index dfe7952593b7..02879a422ef1 100644
 --- a/webapp/channels/src/components/user_settings/display/index.ts
 +++ b/webapp/channels/src/components/user_settings/display/index.ts
 @@ -12,7 +12,7 @@ import {savePreferences} from 'mattermost-redux/actions/preferences';

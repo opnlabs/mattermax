@@ -163,10 +163,10 @@ index 000000000000..ceb3101cd36e
 +	})
 +}
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index e09505a0040f..b20c0f289fcd 100644
+index 87fae340c93b..e56d12e677a8 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -3347,29 +3347,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3422,29 +3422,6 @@ const AdminDefinition: AdminDefinitionType = {
                                  it.stateIsFalse('EmailSettings.SendEmailNotifications'),
                              ),
                          },
@@ -196,7 +196,7 @@ index e09505a0040f..b20c0f289fcd 100644
                          {
                              type: 'dropdown',
                              key: 'EmailSettings.PushNotificationContents',
-@@ -3394,7 +3371,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3469,7 +3446,6 @@ const AdminDefinition: AdminDefinitionType = {
                                      display_name: defineMessage({id: 'admin.environment.notifications.pushContents.idLoaded', defaultMessage: 'Full message content fetched from the server on receipt'}),
                                  },
                              ],
@@ -205,10 +205,10 @@ index e09505a0040f..b20c0f289fcd 100644
                          },
                          {
 diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
-index 4550c75f743d..dc94043969d1 100644
+index 1682cefb80c2..4fd350511396 100644
 --- a/webapp/channels/src/i18n/en.json
 +++ b/webapp/channels/src/i18n/en.json
-@@ -5347,10 +5347,6 @@
+@@ -5171,10 +5171,6 @@
      "defaultMessage": "Generic description with only sender name",
      "description": "Dropdown option for the Push Notification Contents setting: send only the sender name."
    },

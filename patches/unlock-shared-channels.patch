@@ -7,22 +7,22 @@ Subject: [PATCH] feat: shared channels and connected workspaces without a
 Mattermax-Patch: unlock-shared-channels.patch
 ---
  server/channels/api4/apitestlib.go            |  7 ++--
- server/channels/api4/remote_cluster_test.go   | 35 +++++++++++++++++++
+ server/channels/api4/remote_cluster_test.go   | 34 +++++++++++++++++++
  server/channels/app/helper_test.go            |  7 ++--
- server/channels/app/server.go                 | 21 ++---------
+ server/channels/app/server.go                 | 21 ++----------
  .../channels/app/slashcommands/helper_test.go |  7 ++--
  server/channels/web/context.go                |  2 +-
  server/channels/web/handlers.go               |  2 +-
  server/config/client.go                       |  8 ++---
  server/config/client_test.go                  | 20 +++++++++--
  .../admin_console/admin_definition.tsx        |  2 --
- 10 files changed, 65 insertions(+), 46 deletions(-)
+ 10 files changed, 64 insertions(+), 46 deletions(-)
 
 diff --git a/server/channels/api4/apitestlib.go b/server/channels/api4/apitestlib.go
-index a5bca0befd54..a71b71857f15 100644
+index 6d5f26a3d187..ea2edea6fb15 100644
 --- a/server/channels/api4/apitestlib.go
 +++ b/server/channels/api4/apitestlib.go
-@@ -189,7 +189,7 @@ func setupTestHelper(tb testing.TB, dbStore store.Store, sqlSettings *model.SqlS
+@@ -198,7 +198,7 @@ func setupTestHelper(tb testing.TB, dbStore store.Store, sqlSettings *model.SqlS
  		th.App.SetSearchEngine(searchEngine)
  	}
  
@@ -31,7 +31,7 @@ index a5bca0befd54..a71b71857f15 100644
  
  	th.App.UpdateConfig(func(cfg *model.Config) {
  		*cfg.TeamSettings.MaxUsersPerTeam = 50
-@@ -254,10 +254,7 @@ func setupTestHelper(tb testing.TB, dbStore store.Store, sqlSettings *model.SqlS
+@@ -263,10 +263,7 @@ func setupTestHelper(tb testing.TB, dbStore store.Store, sqlSettings *model.SqlS
  	return th
  }
  
@@ -44,18 +44,10 @@ index a5bca0befd54..a71b71857f15 100644
  		return model.NewTestLicense()
  	}
 diff --git a/server/channels/api4/remote_cluster_test.go b/server/channels/api4/remote_cluster_test.go
-index 147366f0bde9..f7cd29c64eae 100644
+index 2960741f518e..b2ceab470ebd 100644
 --- a/server/channels/api4/remote_cluster_test.go
 +++ b/server/channels/api4/remote_cluster_test.go
-@@ -6,6 +6,7 @@ package api4
- import (
- 	"context"
- 	"encoding/base64"
-+	"encoding/json"
- 	"net/http"
- 	"testing"
- 
-@@ -618,6 +619,40 @@ func TestGetRemoteCluster(t *testing.T) {
+@@ -652,6 +652,40 @@ func TestGetRemoteCluster(t *testing.T) {
  	})
  }
  
@@ -97,10 +89,10 @@ index 147366f0bde9..f7cd29c64eae 100644
  	mainHelper.Parallel(t)
  	th := setupForSharedChannels(t).InitBasic(t)
 diff --git a/server/channels/app/helper_test.go b/server/channels/app/helper_test.go
-index 5ec2c62abfbf..63308a2c1201 100644
+index 213f48abd777..a4fb134d376f 100644
 --- a/server/channels/app/helper_test.go
 +++ b/server/channels/app/helper_test.go
-@@ -144,7 +144,7 @@ func setupTestHelper(dbStore store.Store, sqlStore *sqlstore.SqlStore, sqlSettin
+@@ -160,7 +160,7 @@ func setupTestHelper(dbStore store.Store, sqlStore *sqlstore.SqlStore, sqlSettin
  		tempWorkspace:     tempWorkspace,
  	}
  
@@ -109,7 +101,7 @@ index 5ec2c62abfbf..63308a2c1201 100644
  
  	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.TeamSettings.MaxUsersPerTeam = 50 })
  	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.RateLimitSettings.Enable = false })
-@@ -187,10 +187,7 @@ func setupTestHelper(dbStore store.Store, sqlStore *sqlstore.SqlStore, sqlSettin
+@@ -207,10 +207,7 @@ func setupTestHelper(dbStore store.Store, sqlStore *sqlstore.SqlStore, sqlSettin
  	return th
  }
  
@@ -122,10 +114,10 @@ index 5ec2c62abfbf..63308a2c1201 100644
  		return model.NewTestLicense()
  	}
 diff --git a/server/channels/app/server.go b/server/channels/app/server.go
-index a4e746eacc3c..3f67776071ed 100644
+index 85a664db1a48..f8a633527bb7 100644
 --- a/server/channels/app/server.go
 +++ b/server/channels/app/server.go
-@@ -734,20 +734,9 @@ func (s *Server) Channels() *Channels {
+@@ -790,20 +790,9 @@ func (s *Server) Channels() *Channels {
  	return s.ch
  }
  
@@ -147,7 +139,7 @@ index a4e746eacc3c..3f67776071ed 100644
  	// Config check
  	if !*s.platform.Config().ConnectedWorkspacesSettings.EnableRemoteClusterService && !*s.platform.Config().ConnectedWorkspacesSettings.EnableSharedChannels {
  		mlog.Debug("Remote Cluster Service disabled via config")
-@@ -771,12 +760,6 @@ func (s *Server) startInterClusterServices(license *model.License) error {
+@@ -827,12 +816,6 @@ func (s *Server) startInterClusterServices(license *model.License) error {
  
  	// Shared Channels service (depends on remote cluster service)
  
@@ -160,7 +152,7 @@ index a4e746eacc3c..3f67776071ed 100644
  	// Config check
  	if !*s.platform.Config().ConnectedWorkspacesSettings.EnableSharedChannels {
  		mlog.Debug("Shared Channels Service disabled via config")
-@@ -1007,7 +990,7 @@ func stripPort(hostport string) string {
+@@ -1135,7 +1118,7 @@ func stripPort(hostport string) string {
  func (s *Server) Start() error {
  	// Start inter-cluster services first so shared channels APIs are
  	// available when plugins activate during channels startup.
@@ -195,10 +187,10 @@ index d0d122a21cb9..1a73e53abc6d 100644
  		return model.NewTestLicense()
  	}
 diff --git a/server/channels/web/context.go b/server/channels/web/context.go
-index 876f356e2518..9844fd7d5743 100644
+index 79a44d6b0ef4..4a261252929a 100644
 --- a/server/channels/web/context.go
 +++ b/server/channels/web/context.go
-@@ -157,7 +157,7 @@ func (c *Context) CloudKeyRequired() {
+@@ -160,7 +160,7 @@ func (c *Context) CloudKeyRequired() {
  }
  
  func (c *Context) RemoteClusterTokenRequired() {
@@ -208,10 +200,10 @@ index 876f356e2518..9844fd7d5743 100644
  		return
  	}
 diff --git a/server/channels/web/handlers.go b/server/channels/web/handlers.go
-index dc0a02774c11..fccfaa55488f 100644
+index 58a7a68759c0..7b4a4eeb5717 100644
 --- a/server/channels/web/handlers.go
 +++ b/server/channels/web/handlers.go
-@@ -311,7 +311,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+@@ -297,7 +297,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
  		} else {
  			c.AppContext = c.AppContext.WithSession(session)
  		}
@@ -221,10 +213,10 @@ index dc0a02774c11..fccfaa55488f 100644
  		if remoteId := c.GetRemoteID(r); remoteId == "" {
  			c.Logger.Warn("Missing remote cluster id") //
 diff --git a/server/config/client.go b/server/config/client.go
-index 3e443cfebfef..787abc9da56e 100644
+index f88d65ce12c2..12cd3df99276 100644
 --- a/server/config/client.go
 +++ b/server/config/client.go
-@@ -143,7 +143,8 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -184,7 +184,8 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  	props["CustomUrlSchemes"] = strings.Join(c.DisplaySettings.CustomURLSchemes, ",")
  	props["MaxMarkdownNodes"] = strconv.FormatInt(int64(*c.DisplaySettings.MaxMarkdownNodes), 10)
  	props["IsDefaultMarketplace"] = strconv.FormatBool(*c.PluginSettings.MarketplaceURL == model.PluginSettingsDefaultMarketplaceURL)
@@ -234,7 +226,7 @@ index 3e443cfebfef..787abc9da56e 100644
  	props["CollapsedThreads"] = *c.ServiceSettings.CollapsedThreads
  	props["EnableCustomGroups"] = strconv.FormatBool(*c.ServiceSettings.EnableCustomGroups)
  	props["PostPriority"] = strconv.FormatBool(*c.ServiceSettings.PostPriority)
-@@ -224,11 +225,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
+@@ -264,11 +265,6 @@ func GenerateClientConfig(c *model.Config, telemetryID string, license *model.Li
  			props["DataRetentionFileRetentionHours"] = strconv.FormatInt(int64(c.DataRetentionSettings.GetFileRetentionHours()), 10)
  		}
  
@@ -247,10 +239,10 @@ index 3e443cfebfef..787abc9da56e 100644
  			props["MobileEnableBiometrics"] = strconv.FormatBool(*c.NativeAppSettings.MobileEnableBiometrics)
  			props["MobilePreventScreenCapture"] = strconv.FormatBool(*c.NativeAppSettings.MobilePreventScreenCapture)
 diff --git a/server/config/client_test.go b/server/config/client_test.go
-index 6c922f8cf545..823541754de7 100644
+index 8b2b7f1fb163..61e950f870f1 100644
 --- a/server/config/client_test.go
 +++ b/server/config/client_test.go
-@@ -259,7 +259,7 @@ func TestGetClientConfig(t *testing.T) {
+@@ -258,7 +258,7 @@ func TestGetClientConfig(t *testing.T) {
  			nil,
  		},
  		{
@@ -259,7 +251,7 @@ index 6c922f8cf545..823541754de7 100644
  			&model.Config{
  				ConnectedWorkspacesSettings: model.ConnectedWorkspacesSettings{
  					EnableSharedChannels: new(true),
-@@ -273,7 +273,23 @@ func TestGetClientConfig(t *testing.T) {
+@@ -272,7 +272,23 @@ func TestGetClientConfig(t *testing.T) {
  				SkuShortName: "other",
  			},
  			map[string]string{
@@ -285,10 +277,10 @@ index 6c922f8cf545..823541754de7 100644
  			nil,
  		},
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 582c1208a982..8bcf7a1398f2 100644
+index e0e74e8546c8..110bac3a7563 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -4391,7 +4391,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -4466,7 +4466,6 @@ const AdminDefinition: AdminDefinitionType = {
                  isHidden: it.not(it.all(
                      it.configIsTrue('ConnectedWorkspacesSettings', 'EnableSharedChannels'),
                      it.configIsTrue('ConnectedWorkspacesSettings', 'EnableRemoteClusterService'),
@@ -296,7 +288,7 @@ index 582c1208a982..8bcf7a1398f2 100644
                  )),
                  schema: {
                      id: 'SecureConnectionDetail',
-@@ -4405,7 +4404,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -4480,7 +4479,6 @@ const AdminDefinition: AdminDefinitionType = {
                  isHidden: it.not(it.all(
                      it.configIsTrue('ConnectedWorkspacesSettings', 'EnableSharedChannels'),
                      it.configIsTrue('ConnectedWorkspacesSettings', 'EnableRemoteClusterService'),

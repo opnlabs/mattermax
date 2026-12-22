@@ -17,17 +17,17 @@ Mattermax-Patch: unlock-custom-profile-attributes.patch
  .../admin_console/system_user_detail/index.ts |  10 +-
  .../src/components/logged_in/index.test.ts    |   8 +-
  .../src/components/logged_in/index.ts         |   3 +-
- .../profile_popover/profile_popover.test.tsx  |  16 +-
+ .../profile_popover/profile_popover.test.tsx  |  12 +-
  .../profile_popover/profile_popover.tsx       |   7 +-
  .../components/user_settings/general/index.ts |   9 +-
  webapp/channels/src/i18n/en.json              |   4 -
- 16 files changed, 120 insertions(+), 326 deletions(-)
+ 16 files changed, 119 insertions(+), 323 deletions(-)
 
 diff --git a/server/channels/api4/custom_profile_attributes.go b/server/channels/api4/custom_profile_attributes.go
-index 09385bcbaf7c..f4688310ca4a 100644
+index 1185227a695e..1288cd3e9cfb 100644
 --- a/server/channels/api4/custom_profile_attributes.go
 +++ b/server/channels/api4/custom_profile_attributes.go
-@@ -322,14 +322,6 @@ func deleteCPAField(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -343,14 +343,6 @@ func deleteCPAField(c *Context, w http.ResponseWriter, r *http.Request) {
  }
  
  func getCPAGroup(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -43,7 +43,7 @@ index 09385bcbaf7c..f4688310ca4a 100644
  	if appErr != nil {
  		c.Err = appErr
 diff --git a/server/channels/api4/custom_profile_attributes_test.go b/server/channels/api4/custom_profile_attributes_test.go
-index 732b29df1ff7..466be231f047 100644
+index af1c0a39835d..f30c2d3091c1 100644
 --- a/server/channels/api4/custom_profile_attributes_test.go
 +++ b/server/channels/api4/custom_profile_attributes_test.go
 @@ -7,6 +7,7 @@ import (
@@ -70,7 +70,7 @@ index 732b29df1ff7..466be231f047 100644
  
  	// add a valid license
  	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
-@@ -137,6 +137,23 @@ func TestCreateCPAField(t *testing.T) {
+@@ -162,6 +162,23 @@ func TestCreateCPAField(t *testing.T) {
  	})
  }
  
@@ -94,7 +94,7 @@ index 732b29df1ff7..466be231f047 100644
  func TestCPAFieldLimit(t *testing.T) {
  	mainHelper.Parallel(t)
  	th := Setup(t).InitBasic(t)
-@@ -199,15 +216,15 @@ func TestListCPAFields(t *testing.T) {
+@@ -224,15 +241,15 @@ func TestListCPAFields(t *testing.T) {
  	require.NoError(t, err)
  	require.NotNil(t, createdField)
  
@@ -115,7 +115,7 @@ index 732b29df1ff7..466be231f047 100644
  	})
  
  	t.Run("any user should be able to list fields", func(t *testing.T) {
-@@ -238,22 +255,18 @@ func TestPatchCPAField(t *testing.T) {
+@@ -318,22 +335,18 @@ func TestPatchCPAField(t *testing.T) {
  	})
  
  	th.TestForSystemAdminAndLocal(t, func(t *testing.T, client *model.Client4) {
@@ -144,7 +144,7 @@ index 732b29df1ff7..466be231f047 100644
  
  	// add a valid license
  	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
-@@ -588,20 +601,15 @@ func TestDeleteCPAField(t *testing.T) {
+@@ -668,20 +681,15 @@ func TestDeleteCPAField(t *testing.T) {
  	th := Setup(t)
  
  	th.TestForSystemAdminAndLocal(t, func(t *testing.T, client *model.Client4) {
@@ -168,7 +168,7 @@ index 732b29df1ff7..466be231f047 100644
  
  	// add a valid license
  	th.App.Srv().SetLicense(model.NewTestLicenseSKU(model.LicenseShortSkuEnterprise))
-@@ -694,15 +702,14 @@ func TestListCPAValues(t *testing.T) {
+@@ -774,15 +782,14 @@ func TestListCPAValues(t *testing.T) {
  	CheckOKStatus(t, resp)
  	require.NoError(t, err)
  
@@ -188,7 +188,7 @@ index 732b29df1ff7..466be231f047 100644
  	})
  
  	// login with Client2 from this point on
-@@ -780,16 +787,15 @@ func TestPatchCPAValues(t *testing.T) {
+@@ -860,16 +867,15 @@ func TestPatchCPAValues(t *testing.T) {
  	require.NoError(t, err)
  	require.NotNil(t, createdField)
  
@@ -210,7 +210,7 @@ index 732b29df1ff7..466be231f047 100644
  	})
  
  	t.Run("any team member should be able to create their own values", func(t *testing.T) {
-@@ -1237,16 +1243,15 @@ func TestPatchCPAValuesForUser(t *testing.T) {
+@@ -1418,16 +1424,15 @@ func TestPatchCPAValuesForUser(t *testing.T) {
  	require.NoError(t, err)
  	require.NotNil(t, createdField)
  
@@ -233,10 +233,10 @@ index 732b29df1ff7..466be231f047 100644
  
  	// add a valid license
 diff --git a/server/channels/app/server.go b/server/channels/app/server.go
-index b4787f17a89f..0d8398fd4fd0 100644
+index 9225a12f9fcb..18d0521caa96 100644
 --- a/server/channels/app/server.go
 +++ b/server/channels/app/server.go
-@@ -326,13 +326,6 @@ func NewServer(options ...Option) (*Server, error) {
+@@ -348,13 +348,6 @@ func NewServer(options ...Option) (*Server, error) {
  		return nil, errors.Wrap(err, "failed to look up CPA property group")
  	}
  
@@ -251,10 +251,10 @@ index b4787f17a89f..0d8398fd4fd0 100644
  		_, err := s.ch.GetPluginStatus(pluginID)
  		return err == nil
 diff --git a/webapp/channels/src/actions/websocket_actions.test.ts b/webapp/channels/src/actions/websocket_actions.test.ts
-index 2c4bfff7ca06..e4a72a673909 100644
+index 876701d8569a..5c1fa16c373e 100644
 --- a/webapp/channels/src/actions/websocket_actions.test.ts
 +++ b/webapp/channels/src/actions/websocket_actions.test.ts
-@@ -975,9 +975,10 @@ describe('reconnect', () => {
+@@ -991,9 +991,10 @@ describe('reconnect', () => {
      });
  
      test.each([
@@ -266,7 +266,7 @@ index 2c4bfff7ca06..e4a72a673909 100644
          const clonedMockState = cloneDeep(mockState);
  
          mockState = mergeObjects(
-@@ -994,7 +995,7 @@ describe('reconnect', () => {
+@@ -1010,7 +1011,7 @@ describe('reconnect', () => {
          );
  
          reconnect();
@@ -276,10 +276,10 @@ index 2c4bfff7ca06..e4a72a673909 100644
          // Restore mock state
          mockState = clonedMockState;
 diff --git a/webapp/channels/src/actions/websocket_actions.ts b/webapp/channels/src/actions/websocket_actions.ts
-index 1387600fcb4c..764046adb94f 100644
+index 63277404bd40..987f7398ca30 100644
 --- a/webapp/channels/src/actions/websocket_actions.ts
 +++ b/webapp/channels/src/actions/websocket_actions.ts
-@@ -184,7 +184,6 @@ import {ActionTypes, Constants, AnnouncementBarMessages, JobStatuses, SocketEven
+@@ -192,7 +192,6 @@ import {ActionTypes, Constants, AnnouncementBarMessages, JobStatuses, SocketEven
  import DesktopApp from 'utils/desktop_api';
  import {getIntl} from 'utils/i18n';
  import {MAX_OPEN_DIALOGS, getOpenDialogCount} from 'utils/interactive_dialog';
@@ -287,7 +287,7 @@ index 1387600fcb4c..764046adb94f 100644
  import {isChannelPopoutWindow} from 'utils/popouts/popout_windows';
  import {isWithheldPropertyValue} from 'utils/properties';
  import {getSiteURL} from 'utils/url';
-@@ -351,9 +350,7 @@ export function reconnect() {
+@@ -363,9 +362,7 @@ export function reconnect() {
      });
  
      // Refresh custom profile attributes on reconnect
@@ -299,10 +299,10 @@ index 1387600fcb4c..764046adb94f 100644
      // Refresh classification fields and values on reconnect when the feature flag is active
      if (getFeatureFlagValue(state, 'ClassificationMarkings') === 'true') {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 119d791a470b..2c2130dfbe1e 100644
+index a2caee8e2ebb..fae9b10425a4 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -94,7 +94,6 @@ import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_t
+@@ -91,7 +91,6 @@ import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_t
  import BurnOnReadSVG from './feature_discovery/features/images/burn_on_read_svg';
  import IntuneMAMSvg from './feature_discovery/features/images/intune_mam_svg';
  import SessionAttributesFeatureDiscovery from './feature_discovery/features/session_attributes';
@@ -310,7 +310,7 @@ index 119d791a470b..2c2130dfbe1e 100644
  import FeatureFlags, {messages as featureFlagsMessages} from './feature_flags';
  import GlobalAttributes, {searchableStrings as globalAttributesSearchableStrings} from './global_attributes';
  import AttributeDetails from './global_attributes/attribute_details';
-@@ -659,35 +658,8 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -647,35 +646,8 @@ const AdminDefinition: AdminDefinitionType = {
          sectionTitle: defineMessage({id: 'admin.sidebar.systemAttributes', defaultMessage: 'System Attributes'}),
          isHidden: it.not(it.userHasReadPermissionOnSomeResources(RESOURCE_KEYS.USER_MANAGEMENT)),
          subsections: {
@@ -346,7 +346,7 @@ index 119d791a470b..2c2130dfbe1e 100644
                  schema: {
                      id: 'UserAttributesRedirect',
                      component: UserAttributesRedirect,
-@@ -724,7 +696,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -712,7 +684,6 @@ const AdminDefinition: AdminDefinitionType = {
              },
              global_attribute_details_edit: {
                  url: `system_attributes/manage_attributes/attribute_details/:field_id(${ID_PATH_PATTERN})`,
@@ -354,7 +354,7 @@ index 119d791a470b..2c2130dfbe1e 100644
                  isDisabled: it.not(it.isSystemAdmin),
                  schema: {
                      id: 'GlobalAttributeDetails',
-@@ -733,7 +704,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -721,7 +692,6 @@ const AdminDefinition: AdminDefinitionType = {
              },
              global_attribute_details: {
                  url: 'system_attributes/manage_attributes/attribute_details',
@@ -362,7 +362,7 @@ index 119d791a470b..2c2130dfbe1e 100644
                  isDisabled: it.not(it.isSystemAdmin),
                  schema: {
                      id: 'GlobalAttributeDetails',
-@@ -744,7 +714,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -732,7 +702,6 @@ const AdminDefinition: AdminDefinitionType = {
                  url: 'system_attributes/manage_attributes',
                  title: defineMessage({id: 'admin.sidebar.global_attributes', defaultMessage: 'Attribute Management'}),
                  searchableStrings: globalAttributesSearchableStrings,
@@ -496,10 +496,10 @@ index 80a68d60d039..4dcf248ed193 100644
      });
  });
 diff --git a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-index a27cf8e00db4..851aa6e5ec03 100644
+index aea10cf11f7c..f24e1f638b97 100644
 --- a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
 +++ b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-@@ -834,32 +834,17 @@ exports[`components/AdminSidebar should match snapshot 1`] = `
+@@ -828,32 +828,17 @@ exports[`components/AdminSidebar should match snapshot 1`] = `
                          >
                            <li
                              class="sidebar-section"
@@ -536,7 +536,7 @@ index a27cf8e00db4..851aa6e5ec03 100644
                                </span>
                              </a>
                              <ul
-@@ -6449,32 +6434,17 @@ exports[`components/AdminSidebar should match snapshot with license with profess
+@@ -6387,32 +6372,17 @@ exports[`components/AdminSidebar should match snapshot with license with profess
                          >
                            <li
                              class="sidebar-section"
@@ -573,7 +573,7 @@ index a27cf8e00db4..851aa6e5ec03 100644
                                </span>
                              </a>
                              <ul
-@@ -8300,32 +8270,17 @@ exports[`components/AdminSidebar should match snapshot with workspace optimizati
+@@ -8232,32 +8202,17 @@ exports[`components/AdminSidebar should match snapshot with workspace optimizati
                          >
                            <li
                              class="sidebar-section"
@@ -610,7 +610,7 @@ index a27cf8e00db4..851aa6e5ec03 100644
                                </span>
                              </a>
                              <ul
-@@ -10241,32 +10196,17 @@ exports[`components/AdminSidebar should match snapshot, not prevent the console
+@@ -10167,32 +10122,17 @@ exports[`components/AdminSidebar should match snapshot, not prevent the console
                          >
                            <li
                              class="sidebar-section"
@@ -647,7 +647,7 @@ index a27cf8e00db4..851aa6e5ec03 100644
                                </span>
                              </a>
                              <ul
-@@ -12073,32 +12013,17 @@ exports[`components/AdminSidebar should match snapshot, render plugins without a
+@@ -11993,32 +11933,17 @@ exports[`components/AdminSidebar should match snapshot, render plugins without a
                          >
                            <li
                              class="sidebar-section"
@@ -684,7 +684,7 @@ index a27cf8e00db4..851aa6e5ec03 100644
                                </span>
                              </a>
                              <ul
-@@ -13875,32 +13800,17 @@ exports[`components/AdminSidebar should match snapshot, with license (with all f
+@@ -13789,32 +13714,17 @@ exports[`components/AdminSidebar should match snapshot, with license (with all f
                          >
                            <li
                              class="sidebar-section"
@@ -721,7 +721,7 @@ index a27cf8e00db4..851aa6e5ec03 100644
                                </span>
                              </a>
                              <ul
-@@ -15610,32 +15520,17 @@ exports[`components/AdminSidebar should match snapshot, with license (without an
+@@ -15518,32 +15428,17 @@ exports[`components/AdminSidebar should match snapshot, with license (without an
                          >
                            <li
                              class="sidebar-section"
@@ -859,21 +859,10 @@ index c6753eb484f9..0dbc92218d15 100644
  }
  
 diff --git a/webapp/channels/src/components/profile_popover/profile_popover.test.tsx b/webapp/channels/src/components/profile_popover/profile_popover.test.tsx
-index ccfeef8f9ec5..dc6962f676c1 100644
+index 891164fc77cf..375c98984ae9 100644
 --- a/webapp/channels/src/components/profile_popover/profile_popover.test.tsx
 +++ b/webapp/channels/src/components/profile_popover/profile_popover.test.tsx
-@@ -605,9 +605,7 @@ describe('components/ProfilePopover', () => {
-         };
- 
-         renderWithPluginReducers(<ProfilePopover {...props}/>, initialState);
--        await act(async () => {
--            expect(await screen.findByLabelText('Start Call')).toBeInTheDocument();
--        });
-+        expect(await screen.findByLabelText('Start Call')).toBeInTheDocument();
-     });
- 
-     test('should display attributes if attribute exists for user', async () => {
-@@ -723,7 +721,7 @@ describe('components/ProfilePopover', () => {
+@@ -719,7 +719,7 @@ describe('components/ProfilePopover', () => {
          });
      });
  
@@ -882,7 +871,7 @@ index ccfeef8f9ec5..dc6962f676c1 100644
          const [props, initialState] = getBasePropsAndState();
          (Client4.getUserCustomProfileAttributesValues as jest.Mock).mockImplementation(async () => {
              return {
-@@ -742,12 +740,10 @@ describe('components/ProfilePopover', () => {
+@@ -738,12 +738,10 @@ describe('components/ProfilePopover', () => {
          };
  
          renderWithPluginReducers(<ProfilePopover {...props}/>, initialState);
@@ -978,10 +967,10 @@ index 580092c48c16..881667a02e9c 100644
  }
  
 diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
-index abdf3288a9c5..73c18390768c 100644
+index 85aecac80ad4..7f954e4488b1 100644
 --- a/webapp/channels/src/i18n/en.json
 +++ b/webapp/channels/src/i18n/en.json
-@@ -15163,10 +15163,6 @@
+@@ -15699,10 +15699,6 @@
      "defaultMessage": "Team Statistics",
      "description": "Navigation item in the System Console sidebar under Reporting; opens the per-team statistics page; compact space."
    },

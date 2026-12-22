@@ -95,7 +95,7 @@ index 41e8e4c5a78d..0cba790ce837 100644
  		// Searches WITHOUT protocol - these work correctly
  		{
 diff --git a/server/channels/store/sqlstore/post_store.go b/server/channels/store/sqlstore/post_store.go
-index 268e6f47a917..c56f1687fc86 100644
+index 2539e7383d3c..88710531deab 100644
 --- a/server/channels/store/sqlstore/post_store.go
 +++ b/server/channels/store/sqlstore/post_store.go
 @@ -28,6 +28,7 @@ import (
@@ -106,7 +106,7 @@ index 268e6f47a917..c56f1687fc86 100644
  )
  
  func membershipSystemPostTypesSQLList() string {
-@@ -2324,6 +2325,13 @@ func (s *SqlPostStore) search(logger mlog.LoggerIFace, teamId string, userId str
+@@ -2347,6 +2348,13 @@ func (s *SqlPostStore) search(logger mlog.LoggerIFace, teamId string, userId str
  		}
  	}
  
@@ -120,7 +120,7 @@ index 268e6f47a917..c56f1687fc86 100644
  	for _, c := range specialSearchChars {
  		if !params.IsHashtag {
  			terms = strings.Replace(terms, c, " ", -1)
-@@ -2357,6 +2365,9 @@ func (s *SqlPostStore) search(logger mlog.LoggerIFace, teamId string, userId str
+@@ -2380,6 +2388,9 @@ func (s *SqlPostStore) search(logger mlog.LoggerIFace, teamId string, userId str
  		terms = expandNumericTerms(terms)
  		excludedTerms = expandNumericTerms(excludedTerms)
  

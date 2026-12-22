@@ -211,10 +211,10 @@ index 000000000000..f5ee69035500
 +    });
 +});
 diff --git a/webapp/channels/src/components/admin_console/system_users/system_users_export/index.tsx b/webapp/channels/src/components/admin_console/system_users/system_users_export/index.tsx
-index ff1f7ea71972..95b045663fda 100644
+index 5d160945e864..0a4764fc13f2 100644
 --- a/webapp/channels/src/components/admin_console/system_users/system_users_export/index.tsx
 +++ b/webapp/channels/src/components/admin_console/system_users/system_users_export/index.tsx
-@@ -2,18 +2,16 @@
+@@ -2,20 +2,18 @@
  // See LICENSE.txt for license information.
  
  import React from 'react';
@@ -222,7 +222,9 @@ index ff1f7ea71972..95b045663fda 100644
 +import {FormattedMessage} from 'react-intl';
  import {useDispatch, useSelector} from 'react-redux';
  
- import {Button} from '@mattermost/shared/components/button';
+ import {DownloadOutlineIcon} from '@mattermost/compass-icons/components';
+ import {Button} from '@mattermost/compass-ui/components/button';
+ import {Icon} from '@mattermost/compass-ui/components/icon';
 -import {WithTooltip} from '@mattermost/shared/components/tooltip';
  import {ReportDuration} from '@mattermost/types/reports';
  import type {GlobalState} from '@mattermost/types/store';
@@ -234,7 +236,7 @@ index ff1f7ea71972..95b045663fda 100644
  import {get} from 'mattermost-redux/selectors/entities/preferences';
  
  import {startUsersBatchExport} from 'actions/views/admin';
-@@ -21,11 +19,9 @@ import {openModal} from 'actions/views/modals';
+@@ -23,11 +21,9 @@ import {openModal} from 'actions/views/modals';
  import {getAdminConsoleUserManagementTableProperties} from 'selectors/views/admin';
  
  import {ModalIdentifiers} from 'utils/constants';
@@ -246,7 +248,7 @@ index ff1f7ea71972..95b045663fda 100644
  
  import {convertTableOptionsToUserReportOptions} from '../utils';
  
-@@ -37,8 +33,6 @@ interface Props {
+@@ -39,8 +35,6 @@ interface Props {
  }
  
  export function SystemUsersExport(props: Props) {
@@ -255,7 +257,7 @@ index ff1f7ea71972..95b045663fda 100644
      const dispatch = useDispatch();
  
      const skipDialog = useSelector((state: GlobalState) => get(state, Preferences.CATEGORY_REPORTING, Preferences.HIDE_BATCH_EXPORT_CONFIRM_MODAL, '')) === 'true';
-@@ -48,9 +42,6 @@ export function SystemUsersExport(props: Props) {
+@@ -50,9 +44,6 @@ export function SystemUsersExport(props: Props) {
          tableOptionsToUserReport.date_range = ReportDuration.AllTime;
      }
  
@@ -265,7 +267,7 @@ index ff1f7ea71972..95b045663fda 100644
      async function doExport(checked?: boolean) {
          const {error} = await dispatch(startUsersBatchExport(tableOptionsToUserReport));
          if (error) {
-@@ -76,15 +67,6 @@ export function SystemUsersExport(props: Props) {
+@@ -78,15 +69,6 @@ export function SystemUsersExport(props: Props) {
          if (!props.usersLenght) {
              return;
          }
@@ -281,7 +283,7 @@ index ff1f7ea71972..95b045663fda 100644
          if (skipDialog) {
              doExport();
              return;
-@@ -112,21 +94,5 @@ export function SystemUsersExport(props: Props) {
+@@ -114,21 +96,5 @@ export function SystemUsersExport(props: Props) {
          </Button>
      );
  
@@ -304,10 +306,10 @@ index ff1f7ea71972..95b045663fda 100644
      return button;
  }
 diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
-index 73c18390768c..af26a4a43d12 100644
+index 7f954e4488b1..0d9df2f4f228 100644
 --- a/webapp/channels/src/i18n/en.json
 +++ b/webapp/channels/src/i18n/en.json
-@@ -15979,14 +15979,6 @@
+@@ -16515,14 +16515,6 @@
      "defaultMessage": "Export",
      "description": "Button above the System Console users table that exports the user report as CSV; verb. Compact space."
    },

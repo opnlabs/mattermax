@@ -7,21 +7,21 @@ Mattermax-Patch: unlock-guest-accounts.patch
 ---
  server/channels/api4/team.go                  |  12 --
  server/channels/api4/team_test.go             |  19 +--
- server/channels/api4/user.go                  |  31 +---
- server/channels/api4/user_test.go             |  77 ++++++++-
+ server/channels/api4/user.go                  |  32 +---
+ server/channels/api4/user_test.go             |  85 +++++++---
  .../admin_console/admin_definition.tsx        |   1 -
  .../__snapshots__/admin_sidebar.test.tsx.snap | 152 ++++++++++++++++++
  .../system_users_list_actions/index.tsx       |   4 +-
  .../components/channel_invite_modal/index.ts  |   3 +-
  .../invitation_modal/index.test.tsx           |   8 +-
  .../src/components/invitation_modal/index.tsx |   3 +-
- 10 files changed, 236 insertions(+), 74 deletions(-)
+ 10 files changed, 230 insertions(+), 89 deletions(-)
 
 diff --git a/server/channels/api4/team.go b/server/channels/api4/team.go
-index 9344fb4c0b45..30824468937c 100644
+index 4b32b2a894c0..e5c0a018cd29 100644
 --- a/server/channels/api4/team.go
 +++ b/server/channels/api4/team.go
-@@ -1783,11 +1783,6 @@ func inviteUsersToTeam(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -1739,11 +1739,6 @@ func inviteUsersToTeam(c *Context, w http.ResponseWriter, r *http.Request) {
  func inviteGuestsToChannels(c *Context, w http.ResponseWriter, r *http.Request) {
  	graceful := r.URL.Query().Get("graceful") != ""
  
@@ -33,7 +33,7 @@ index 9344fb4c0b45..30824468937c 100644
  	if !*c.App.Config().GuestAccountsSettings.Enable {
  		c.Err = model.NewAppError("Api4.InviteGuestsToChannels", "api.team.invite_guests_to_channels.disabled.error", nil, "", http.StatusNotImplemented)
  		return
-@@ -1816,13 +1811,6 @@ func inviteGuestsToChannels(c *Context, w http.ResponseWriter, r *http.Request)
+@@ -1772,13 +1767,6 @@ func inviteGuestsToChannels(c *Context, w http.ResponseWriter, r *http.Request)
  		return
  	}
  
@@ -48,10 +48,10 @@ index 9344fb4c0b45..30824468937c 100644
  	if err := json.NewDecoder(r.Body).Decode(&guestsInvite); err != nil {
  		c.Err = model.NewAppError("Api4.inviteGuestsToChannels", "api.team.invite_guests_to_channels.invalid_body.app_error", nil, "", http.StatusBadRequest).Wrap(err)
 diff --git a/server/channels/api4/team_test.go b/server/channels/api4/team_test.go
-index 57e2eab73609..7ce0808f500f 100644
+index 0282c50aab58..4ce38df8f9d8 100644
 --- a/server/channels/api4/team_test.go
 +++ b/server/channels/api4/team_test.go
-@@ -4646,8 +4646,6 @@ func TestInviteGuestsToTeam(t *testing.T) {
+@@ -4560,8 +4560,6 @@ func TestInviteGuestsToTeam(t *testing.T) {
  		th.App.UpdateConfig(func(cfg *model.Config) { cfg.GuestAccountsSettings.Enable = &enableGuestAccounts })
  	}()
  
@@ -60,7 +60,7 @@ index 57e2eab73609..7ce0808f500f 100644
  	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = false })
  	_, err = th.SystemAdminClient.InviteGuestsToTeam(context.Background(), th.BasicTeam.Id, emailList, []string{th.BasicChannel.Id}, "test-message")
  	assert.Error(t, err, "Should be disabled")
-@@ -4659,13 +4657,7 @@ func TestInviteGuestsToTeam(t *testing.T) {
+@@ -4573,13 +4571,7 @@ func TestInviteGuestsToTeam(t *testing.T) {
  
  	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.EnableEmailInvitations = true })
  
@@ -75,7 +75,7 @@ index 57e2eab73609..7ce0808f500f 100644
  
  	_, err = th.SystemAdminClient.InviteGuestsToTeam(context.Background(), th.BasicTeam.Id, emailList, []string{th.BasicChannel.Id}, "test-message")
  	require.NoError(t, err)
-@@ -4773,8 +4765,8 @@ func TestInviteGuest(t *testing.T) {
+@@ -4687,8 +4679,8 @@ func TestInviteGuest(t *testing.T) {
  	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
  	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.ServiceSettings.EnableEmailInvitations = true })
  
@@ -86,7 +86,7 @@ index 57e2eab73609..7ce0808f500f 100644
  
  		guestsInvite := model.GuestsInvite{
  			Emails:   emailList,
-@@ -4786,9 +4778,8 @@ func TestInviteGuest(t *testing.T) {
+@@ -4700,9 +4692,8 @@ func TestInviteGuest(t *testing.T) {
  
  		res, err := th.SystemAdminClient.DoAPIPost(context.Background(), "/teams/"+th.BasicTeam.Id+"/invite-guests/email", string(buf))
  
@@ -99,10 +99,10 @@ index 57e2eab73609..7ce0808f500f 100644
  
  	t.Run("Guest Account available in license returns OK", func(t *testing.T) {
 diff --git a/server/channels/api4/user.go b/server/channels/api4/user.go
-index d9aac8b3842c..c03e34ed5612 100644
+index f9316f0ff267..bac6e2d2a104 100644
 --- a/server/channels/api4/user.go
 +++ b/server/channels/api4/user.go
-@@ -268,10 +268,6 @@ func createUser(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -269,10 +269,6 @@ func createUser(c *Context, w http.ResponseWriter, r *http.Request) {
  		auditRec.AddMeta("token_type", token.Type)
  
  		if token.Type == model.TokenTypeGuestInvitation {
@@ -124,17 +124,19 @@ index d9aac8b3842c..c03e34ed5612 100644
  		if !*c.App.Config().GuestAccountsSettings.Enable {
  			c.Err = model.NewAppError("login", "api.user.login.guest_accounts.disabled.error", nil, "", http.StatusUnauthorized)
  			return
-@@ -2435,8 +2427,7 @@ func getLoginType(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -2427,10 +2419,8 @@ func getLoginType(c *Context, w http.ResponseWriter, r *http.Request) {
+ 	// For the time being, we only support getting the login type when
  	// guest magic link is enabled. We can consider adding support for other
  	// login methods in the future, and this check may be removed.
+-	license := c.App.Channels().License()
  	if !*c.App.Config().GuestAccountsSettings.EnableGuestMagicLink ||
 -		!*c.App.Config().GuestAccountsSettings.Enable ||
--		!*c.App.Channels().License().Features.GuestAccounts {
+-		license == nil || !*license.Features.GuestAccounts {
 +		!*c.App.Config().GuestAccountsSettings.Enable {
- 		w.WriteHeader(http.StatusNotFound)
+ 		c.Err = model.NewAppError("getLoginType", "api.user.login.guest_magic_link.disabled.error", nil, "", http.StatusNotFound)
  		return
  	}
-@@ -2488,14 +2479,6 @@ func getLoginType(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -2482,14 +2472,6 @@ func getLoginType(c *Context, w http.ResponseWriter, r *http.Request) {
  			return false
  		}
  
@@ -149,7 +151,7 @@ index d9aac8b3842c..c03e34ed5612 100644
  		if !*c.App.Config().GuestAccountsSettings.EnableGuestMagicLink {
  			return false
  		}
-@@ -3545,23 +3528,11 @@ func demoteUserToGuest(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -3539,23 +3521,11 @@ func demoteUserToGuest(c *Context, w http.ResponseWriter, r *http.Request) {
  		return
  	}
  
@@ -174,17 +176,26 @@ index d9aac8b3842c..c03e34ed5612 100644
  	model.AddEventParameterToAuditRec(auditRec, "user_id", c.Params.UserId)
  	defer c.LogAuditRec(auditRec)
 diff --git a/server/channels/api4/user_test.go b/server/channels/api4/user_test.go
-index fda96abbb6a3..20bb9a40949a 100644
+index deb953faa4e1..9c0154951def 100644
 --- a/server/channels/api4/user_test.go
 +++ b/server/channels/api4/user_test.go
-@@ -5832,6 +5832,67 @@ func TestLoginWithGuestMagicLinkTokenRejectsDeactivatedUser(t *testing.T) {
- 	})
- }
+@@ -5935,25 +5935,66 @@ func TestGetLoginType(t *testing.T) {
  
+ 		assertMagicLinkUnavailable(t, th.BasicUser.Email)
+ 	})
++}
+ 
+-	t.Run("returns a JSON error when the license does not include guest accounts", func(t *testing.T) {
+-		th.App.Srv().SetLicense(model.NewTestLicenseWithFalseDefaults("guest_accounts"))
+-		th.App.UpdateConfig(func(cfg *model.Config) {
+-			*cfg.GuestAccountsSettings.Enable = true
+-			*cfg.GuestAccountsSettings.EnableGuestMagicLink = true
+-		})
 +func TestGuestAccountsWithoutLicense(t *testing.T) {
 +	mainHelper.Parallel(t)
 +	th := Setup(t).InitBasic(t)
-+
+ 
+-		assertMagicLinkUnavailable(t, th.BasicUser.Email)
 +	_, err := th.Client.Logout(context.Background())
 +	require.NoError(t, err)
 +
@@ -192,8 +203,14 @@ index fda96abbb6a3..20bb9a40949a 100644
 +	th.App.UpdateConfig(func(cfg *model.Config) {
 +		*cfg.GuestAccountsSettings.Enable = true
 +		*cfg.GuestAccountsSettings.EnableGuestMagicLink = true
-+	})
-+
+ 	})
+ 
+-	t.Run("returns a JSON error when the server is unlicensed", func(t *testing.T) {
+-		th.App.Srv().SetLicense(nil)
+-		th.App.UpdateConfig(func(cfg *model.Config) {
+-			*cfg.GuestAccountsSettings.Enable = true
+-			*cfg.GuestAccountsSettings.EnableGuestMagicLink = true
+-		})
 +	t.Run("guest signs up with an invitation token and logs in with a password", func(t *testing.T) {
 +		user := model.User{Email: th.GenerateTestEmail(), Password: model.NewTestPassword(), Username: GenerateTestUsername()}
 +		token := model.NewToken(
@@ -201,7 +218,8 @@ index fda96abbb6a3..20bb9a40949a 100644
 +			model.MapToJSON(map[string]string{"teamId": th.BasicTeam.Id, "channels": th.BasicChannel.Id, "email": user.Email, "senderId": th.BasicUser.Id}),
 +		)
 +		require.NoError(t, th.App.Srv().Store().Token().Save(token))
-+
+ 
+-		assertMagicLinkUnavailable(t, th.BasicUser.Email)
 +		ruser, resp, err := th.Client.CreateUserWithToken(context.Background(), &user, token.Token)
 +		require.NoError(t, err)
 +		CheckCreatedStatus(t, resp)
@@ -239,13 +257,10 @@ index fda96abbb6a3..20bb9a40949a 100644
 +		user, _, err := model.DecodeJSONFromResponse[*model.User](res)
 +		require.NoError(t, err)
 +		assert.Equal(t, guestUser.Id, user.Id)
-+	})
-+}
-+
- func TestLoginCookies(t *testing.T) {
- 	mainHelper.Parallel(t)
- 	t.Run("should return cookies with X-Requested-With header", func(t *testing.T) {
-@@ -8435,14 +8496,18 @@ func TestDemoteUserToGuest(t *testing.T) {
+ 	})
+ }
+ 
+@@ -8883,14 +8924,18 @@ func TestDemoteUserToGuest(t *testing.T) {
  	user := th.BasicUser
  	user2 := th.BasicUser2
  
@@ -271,10 +286,10 @@ index fda96abbb6a3..20bb9a40949a 100644
  
  	t.Run("Guest Account available in license returns OK", func(t *testing.T) {
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index c4379fb6f406..582c1208a982 100644
+index 8d285503e1d9..e0e74e8546c8 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -5867,7 +5867,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -5960,7 +5960,6 @@ const AdminDefinition: AdminDefinitionType = {
                  title: defineMessage({id: 'admin.sidebar.guest_access', defaultMessage: 'Guest Access'}),
                  searchableStrings: magicLinkSearchableStrings,
                  isHidden: it.any(
@@ -283,10 +298,10 @@ index c4379fb6f406..582c1208a982 100644
                  ),
                  schema: {
 diff --git a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-index ee28dab2ca54..a27cf8e00db4 100644
+index e9b204567b0f..aea10cf11f7c 100644
 --- a/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
 +++ b/webapp/channels/src/components/admin_console/admin_sidebar/__snapshots__/admin_sidebar.test.tsx.snap
-@@ -1689,6 +1689,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -1683,6 +1683,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -312,7 +327,7 @@ index ee28dab2ca54..a27cf8e00db4 100644
                            <li
                              class="sidebar-section"
                              data-testid="authentication.guest_access_feature_discovery"
-@@ -3550,6 +3569,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -3519,6 +3538,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -338,7 +353,7 @@ index ee28dab2ca54..a27cf8e00db4 100644
                            <li
                              class="sidebar-section"
                              data-testid="authentication.guest_access_feature_discovery"
-@@ -5415,6 +5453,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -5359,6 +5397,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -364,7 +379,7 @@ index ee28dab2ca54..a27cf8e00db4 100644
                            <li
                              class="sidebar-section"
                              data-testid="authentication.guest_access_feature_discovery"
-@@ -7266,6 +7323,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -7204,6 +7261,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -390,7 +405,7 @@ index ee28dab2ca54..a27cf8e00db4 100644
                            <li
                              class="sidebar-section"
                              data-testid="authentication.guest_access_feature_discovery"
-@@ -9079,6 +9155,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -9011,6 +9087,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -416,7 +431,7 @@ index ee28dab2ca54..a27cf8e00db4 100644
                            <li
                              class="sidebar-section"
                              data-testid="authentication.guest_access_feature_discovery"
-@@ -11001,6 +11096,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -10927,6 +11022,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -442,7 +457,7 @@ index ee28dab2ca54..a27cf8e00db4 100644
                            <li
                              class="sidebar-section"
                              data-testid="authentication.guest_access_feature_discovery"
-@@ -12814,6 +12928,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -12734,6 +12848,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>
@@ -468,7 +483,7 @@ index ee28dab2ca54..a27cf8e00db4 100644
                            <li
                              class="sidebar-section"
                              data-testid="authentication.guest_access_feature_discovery"
-@@ -16351,6 +16484,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
+@@ -16259,6 +16392,25 @@ c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V4z M20,4v5H4V4H20z M22,15v5c0,1.1-0.9,2-2,2H
                                class="nav nav__sub-menu subsections"
                              />
                            </li>

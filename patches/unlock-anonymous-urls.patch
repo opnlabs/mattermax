@@ -19,10 +19,10 @@ Mattermax-Patch: unlock-anonymous-urls.patch
  create mode 100644 webapp/channels/src/components/admin_console/admin_definition_anonymous_urls.test.tsx
 
 diff --git a/server/channels/api4/channel.go b/server/channels/api4/channel.go
-index a295bc0dd5ab..313daaa81322 100644
+index e9816741f51f..7caa14104232 100644
 --- a/server/channels/api4/channel.go
 +++ b/server/channels/api4/channel.go
-@@ -148,7 +148,7 @@ func createChannel(c *Context, w http.ResponseWriter, r *http.Request) {
+@@ -145,7 +145,7 @@ func createChannel(c *Context, w http.ResponseWriter, r *http.Request) {
  	}
  
  	license := c.App.Channels().License()
@@ -32,7 +32,7 @@ index a295bc0dd5ab..313daaa81322 100644
  	}
  
 diff --git a/server/channels/api4/channel_test.go b/server/channels/api4/channel_test.go
-index 69f68590b709..39a1801cd5f4 100644
+index 927f314abf3e..cb6b49020793 100644
 --- a/server/channels/api4/channel_test.go
 +++ b/server/channels/api4/channel_test.go
 @@ -233,7 +233,7 @@ func TestCreateChannel(t *testing.T) {
@@ -54,7 +54,7 @@ index 69f68590b709..39a1801cd5f4 100644
  	})
  
  	t.Run("Guest users", func(t *testing.T) {
-@@ -9609,3 +9610,44 @@ func TestPatchChannelManagedCategory(t *testing.T) {
+@@ -10659,3 +10660,44 @@ func TestPatchChannelManagedCategory(t *testing.T) {
  		assert.False(t, exists, "managed category should be cleared")
  	})
  }
@@ -100,7 +100,7 @@ index 69f68590b709..39a1801cd5f4 100644
 +	require.Equal(t, existingTeam.Id, fetchedTeam.Id)
 +}
 diff --git a/server/channels/api4/team.go b/server/channels/api4/team.go
-index 30824468937c..c390490f2724 100644
+index e5c0a018cd29..27cdb998721f 100644
 --- a/server/channels/api4/team.go
 +++ b/server/channels/api4/team.go
 @@ -81,9 +81,7 @@ func createTeam(c *Context, w http.ResponseWriter, r *http.Request) {
@@ -115,7 +115,7 @@ index 30824468937c..c390490f2724 100644
  	}
  
 diff --git a/server/channels/api4/team_test.go b/server/channels/api4/team_test.go
-index 457dea43165b..4f48a12798a2 100644
+index 81171f2c0509..ed6335728520 100644
 --- a/server/channels/api4/team_test.go
 +++ b/server/channels/api4/team_test.go
 @@ -180,7 +180,7 @@ func TestCreateTeam(t *testing.T) {
@@ -135,13 +135,13 @@ index 457dea43165b..4f48a12798a2 100644
 +		require.NotEqual(t, originalName, createdTeam.Name)
 +		require.True(t, model.IsValidId(createdTeam.Name))
  	})
+ }
  
- 	t.Run("cloud limit reached returns 400", func(t *testing.T) {
 diff --git a/server/channels/app/plugin_api.go b/server/channels/app/plugin_api.go
-index 085d6be912eb..5f62b261e949 100644
+index 6ab362ccdf3f..c0e8a1efdcd1 100644
 --- a/server/channels/app/plugin_api.go
 +++ b/server/channels/app/plugin_api.go
-@@ -167,7 +167,7 @@ func (api *PluginAPI) GetTelemetryId() string {
+@@ -168,7 +168,7 @@ func (api *PluginAPI) GetTelemetryId() string {
  }
  
  func (api *PluginAPI) CreateTeam(team *model.Team) (*model.Team, *model.AppError) {
@@ -150,7 +150,7 @@ index 085d6be912eb..5f62b261e949 100644
  		team.Name = model.NewId()
  	}
  
-@@ -467,7 +467,7 @@ func (api *PluginAPI) GetLDAPUserAttributes(userID string, attributes []string)
+@@ -468,7 +468,7 @@ func (api *PluginAPI) GetLDAPUserAttributes(userID string, attributes []string)
  }
  
  func (api *PluginAPI) CreateChannel(channel *model.Channel) (*model.Channel, *model.AppError) {
@@ -160,10 +160,10 @@ index 085d6be912eb..5f62b261e949 100644
  	if !channel.IsGroupOrDirect() && !channel.IsSpace() && UseAnonymousURLs {
  		channel.Name = model.NewId()
 diff --git a/server/channels/app/plugin_api_test.go b/server/channels/app/plugin_api_test.go
-index 06307d151bda..f6089f7d1b58 100644
+index b5943f203c2e..936fcd1d6c0d 100644
 --- a/server/channels/app/plugin_api_test.go
 +++ b/server/channels/app/plugin_api_test.go
-@@ -4911,19 +4911,15 @@ func TestPluginAPICreateTeamAnonymousURLs(t *testing.T) {
+@@ -5266,19 +5266,15 @@ func TestPluginAPICreateTeamAnonymousURLs(t *testing.T) {
  		assert.Equal(t, originalName, createdTeam.Name, "team name should not be overridden")
  	})
  
@@ -186,7 +186,7 @@ index 06307d151bda..f6089f7d1b58 100644
  			Name:        originalName,
  			Type:        model.TeamOpen,
  		}
-@@ -4932,7 +4928,8 @@ func TestPluginAPICreateTeamAnonymousURLs(t *testing.T) {
+@@ -5287,7 +5283,8 @@ func TestPluginAPICreateTeamAnonymousURLs(t *testing.T) {
  		require.Nil(t, appErr)
  		require.NotNil(t, createdTeam)
  
@@ -196,7 +196,7 @@ index 06307d151bda..f6089f7d1b58 100644
  	})
  }
  
-@@ -5455,15 +5452,11 @@ func TestPluginAPICreateChannelAnonymousURLs(t *testing.T) {
+@@ -5925,15 +5922,11 @@ func TestPluginAPICreateChannelAnonymousURLs(t *testing.T) {
  		assert.Equal(t, originalName, createdChannel.Name, "channel name should not be overridden")
  	})
  
@@ -214,7 +214,7 @@ index 06307d151bda..f6089f7d1b58 100644
  
  		originalName := "original-channel-name"
  		channel := &model.Channel{
-@@ -5477,7 +5470,8 @@ func TestPluginAPICreateChannelAnonymousURLs(t *testing.T) {
+@@ -5947,7 +5940,8 @@ func TestPluginAPICreateChannelAnonymousURLs(t *testing.T) {
  		require.Nil(t, appErr)
  		require.NotNil(t, createdChannel)
  
@@ -225,10 +225,10 @@ index 06307d151bda..f6089f7d1b58 100644
  }
  
 diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
-index 610ddb89ed74..9dc2af4d3e3c 100644
+index 630db55be795..9833d3daf2cb 100644
 --- a/webapp/channels/src/components/admin_console/admin_definition.tsx
 +++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
-@@ -2994,7 +2994,6 @@ const AdminDefinition: AdminDefinitionType = {
+@@ -3069,7 +3069,6 @@ const AdminDefinition: AdminDefinitionType = {
                              help_text: defineMessage({id: 'admin.privacy.useAnonymousURLsDescription', defaultMessage: 'When true, newly created channels and teams use randomized, non-descriptive identifiers in their URLs instead of human-readable name slugs. This prevents channel and team names from being exposed when team, channel, or message URLs are shared. **Note:** Enabling this setting does not change the URLs of existing teams and channels. To update existing URLs to use anonymous identifiers, use the mmctl command line tool or update them manually.'}),
                              help_text_markdown: true,
                              isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.SITE.USERS_AND_TEAMS)),
