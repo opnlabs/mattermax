@@ -1,0 +1,480 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Karan Sharma <hello@mrkaran.dev>
+Date: Mon, 21 Dec 2026 16:09:00 +0530
+Subject: [PATCH] feat: burn-on-read messages without a license
+
+Mattermax-Patch: unlock-burn-on-read.patch
+---
+ .../channels/burn_on_read/support.ts          |  4 --
+ .../self_deleting_messages.spec.ts            | 48 --------------
+ server/channels/api4/post_test.go             | 45 +++++++++++++
+ server/channels/app/post.go                   |  4 --
+ server/config/client_test.go                  |  2 +-
+ server/public/model/config.go                 |  2 +-
+ .../admin_console/admin_definition.tsx        | 13 ----
+ .../admin_definition_burn_on_read.test.tsx    | 17 +----
+ webapp/channels/src/i18n/en.json              |  8 ---
+ .../src/selectors/burn_on_read.test.ts        | 66 ++-----------------
+ webapp/channels/src/selectors/burn_on_read.ts | 25 ++-----
+ 11 files changed, 61 insertions(+), 173 deletions(-)
+
+diff --git a/e2e-tests/playwright/specs/functional/channels/burn_on_read/support.ts b/e2e-tests/playwright/specs/functional/channels/burn_on_read/support.ts
+index 94c37b947c3e..88176cba7f82 100644
+--- a/e2e-tests/playwright/specs/functional/channels/burn_on_read/support.ts
++++ b/e2e-tests/playwright/specs/functional/channels/burn_on_read/support.ts
+@@ -33,10 +33,6 @@ export async function setupBorTest(
+ ): Promise<BorSetup> {
+     const {durationSeconds = 60, maxTTLSeconds = 300} = options;
+ 
+-    // Ensure prerequisites
+-    await pw.ensureLicense();
+-    await pw.skipIfNoLicense();
+-
+     // Initialize setup
+     const setup = await pw.initSetup();
+ 
+diff --git a/e2e-tests/playwright/specs/functional/system_console/self_deleting_messages.spec.ts b/e2e-tests/playwright/specs/functional/system_console/self_deleting_messages.spec.ts
+index f1ffb0894199..f04e9643b739 100644
+--- a/e2e-tests/playwright/specs/functional/system_console/self_deleting_messages.spec.ts
++++ b/e2e-tests/playwright/specs/functional/system_console/self_deleting_messages.spec.ts
+@@ -24,12 +24,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('admin can enable and disable self-deleting messages', async ({pw}) => {
+         const {adminUser, adminClient} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+@@ -97,12 +91,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('admin can configure message duration', async ({pw}) => {
+         const {adminUser, adminClient} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+@@ -150,12 +138,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('admin can configure maximum time to live', async ({pw}) => {
+         const {adminUser, adminClient} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+@@ -203,12 +185,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('dropdowns are disabled when feature is disabled', async ({pw}) => {
+         const {adminUser, adminClient} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+@@ -264,12 +240,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('settings persist after page reload', async ({pw}) => {
+         const {adminUser, adminClient} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+@@ -338,12 +308,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('BoR toggle appears in channels when feature is enabled in System Console', async ({pw}) => {
+         const {adminUser, adminClient, team} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+@@ -395,12 +359,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('BoR toggle is hidden when feature is disabled in System Console', async ({pw}) => {
+         const {adminUser, adminClient, team} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+@@ -452,12 +410,6 @@ test.describe('System Console > Self-Deleting Messages', () => {
+     test('configured duration affects timer countdown in channels', async ({pw}) => {
+         const {adminUser, adminClient, team} = await pw.initSetup();
+ 
+-        const license = await adminClient.getClientLicenseOld();
+-        test.skip(
+-            license.SkuShortName !== 'advanced' && license.short_sku_name !== 'advanced',
+-            'Skipping test - server does not have enterprise advanced license',
+-        );
+-
+         if (!adminUser) {
+             throw new Error('Failed to create admin user');
+         }
+diff --git a/server/channels/api4/post_test.go b/server/channels/api4/post_test.go
+index e8204cd5f9e8..dabe44645f07 100644
+--- a/server/channels/api4/post_test.go
++++ b/server/channels/api4/post_test.go
+@@ -29,6 +29,7 @@ import (
+ 	"github.com/mattermost/mattermost/server/public/shared/mlog"
+ 	"github.com/mattermost/mattermost/server/public/shared/request"
+ 	"github.com/mattermost/mattermost/server/v8/channels/app"
++	"github.com/mattermost/mattermost/server/v8/channels/jobs/delete_expired_posts"
+ 	"github.com/mattermost/mattermost/server/v8/channels/store"
+ 	"github.com/mattermost/mattermost/server/v8/channels/store/sqlstore"
+ 	"github.com/mattermost/mattermost/server/v8/channels/store/storetest/mocks"
+@@ -7867,6 +7868,50 @@ func TestRevealPost(t *testing.T) {
+ 	})
+ }
+ 
++func TestBurnOnReadWithoutLicense(t *testing.T) {
++	th := Setup(t).InitBasic(t)
++	require.Nil(t, th.App.Srv().License())
++	th.App.UpdateConfig(func(cfg *model.Config) {
++		cfg.FeatureFlags.BurnOnRead = true
++		cfg.ServiceSettings.EnableBurnOnRead = new(true)
++		cfg.ServiceSettings.BurnOnReadDurationSeconds = new(1)
++	})
++
++	ctx := t.Context()
++	dm, _, err := th.Client.CreateDirectChannel(ctx, th.BasicUser.Id, th.BasicUser2.Id)
++	require.NoError(t, err)
++	post, _, err := th.Client.CreatePost(ctx, &model.Post{
++		ChannelId: dm.Id,
++		Type:      model.PostTypeBurnOnRead,
++		Message:   "secret",
++	})
++	require.NoError(t, err)
++
++	th.LoginBasic2(t)
++	hidden, _, err := th.Client.GetPost(ctx, post.Id, "")
++	require.NoError(t, err)
++	require.Empty(t, hidden.Message)
++	revealed, _, err := th.Client.RevealPost(ctx, post.Id)
++	require.NoError(t, err)
++	require.Equal(t, "secret", revealed.Message)
++	require.NotNil(t, revealed.Metadata)
++	require.NotZero(t, revealed.Metadata.ExpireAt)
++
++	require.Eventually(t, func() bool {
++		return model.GetMillis() >= revealed.Metadata.ExpireAt
++	}, 5*time.Second, 50*time.Millisecond)
++	scheduler := delete_expired_posts.MakeScheduler(th.Server.Jobs)
++	require.True(t, scheduler.Enabled(th.App.Config()))
++	job, appErr := scheduler.ScheduleJob(th.Context, th.App.Config(), false, nil)
++	require.Nil(t, appErr)
++	worker := delete_expired_posts.MakeWorker(th.Server.Jobs, th.Server.Store(), th.App)
++	require.True(t, worker.IsEnabled(th.App.Config()))
++	worker.DoJob(job)
++
++	_, err = th.Server.Store().TemporaryPost().Get(th.Context, post.Id, false)
++	require.True(t, store.IsErrNotFound(err))
++}
++
+ func TestCreateBurnOnReadPost(t *testing.T) {
+ 	th := SetupEnterprise(t).InitBasic(t)
+ 
+diff --git a/server/channels/app/post.go b/server/channels/app/post.go
+index c22d037e46a6..76be172f0051 100644
+--- a/server/channels/app/post.go
++++ b/server/channels/app/post.go
+@@ -719,10 +719,6 @@ func (a *App) FillInPostProps(rctx request.CTX, post *model.Post, channel *model
+ 	}
+ 
+ 	if post.Type == model.PostTypeBurnOnRead {
+-		if !model.MinimumEnterpriseAdvancedLicense(a.Srv().License()) {
+-			return model.NewAppError("FillInPostProps", "api.post.fill_in_post_props.burn_on_read.license.app_error", nil, "", http.StatusNotImplemented)
+-		}
+-
+ 		if !a.Config().FeatureFlags.BurnOnRead || !model.SafeDereference(a.Config().ServiceSettings.EnableBurnOnRead) {
+ 			return model.NewAppError("FillInPostProps", "api.post.fill_in_post_props.burn_on_read.config.app_error", nil, "", http.StatusNotImplemented)
+ 		}
+diff --git a/server/config/client_test.go b/server/config/client_test.go
+index 94b3ac375829..11f54446dc56 100644
+--- a/server/config/client_test.go
++++ b/server/config/client_test.go
+@@ -594,7 +594,7 @@ func TestGetClientConfig(t *testing.T) {
+ 			"",
+ 			nil,
+ 			map[string]string{
+-				"EnableBurnOnRead":          "true",
++				"EnableBurnOnRead":          "false",
+ 				"BurnOnReadDurationSeconds": "600", // 10 minutes in seconds
+ 			},
+ 			nil,
+diff --git a/server/public/model/config.go b/server/public/model/config.go
+index 45a79785e0ec..a5f553bdd10d 100644
+--- a/server/public/model/config.go
++++ b/server/public/model/config.go
+@@ -1065,7 +1065,7 @@ func (s *ServiceSettings) SetDefaults(isUpdate bool) {
+ 	}
+ 
+ 	if s.EnableBurnOnRead == nil {
+-		s.EnableBurnOnRead = new(true)
++		s.EnableBurnOnRead = new(false)
+ 	}
+ 
+ 	if s.BurnOnReadDurationSeconds == nil {
+diff --git a/webapp/channels/src/components/admin_console/admin_definition.tsx b/webapp/channels/src/components/admin_console/admin_definition.tsx
+index 9dc2af4d3e3c..90653059e063 100644
+--- a/webapp/channels/src/components/admin_console/admin_definition.tsx
++++ b/webapp/channels/src/components/admin_console/admin_definition.tsx
+@@ -90,7 +90,6 @@ import {
+ } from './feature_discovery/features';
+ import AttributeBasedAccessControlFeatureDiscovery from './feature_discovery/features/attribute_based_access_control';
+ import AutoTranslationFeatureDiscovery from './feature_discovery/features/auto_translation';
+-import BurnOnReadSVG from './feature_discovery/features/images/burn_on_read_svg';
+ import IntuneMAMSvg from './feature_discovery/features/images/intune_mam_svg';
+ import SessionAttributesFeatureDiscovery from './feature_discovery/features/session_attributes';
+ import FeatureFlags, {messages as featureFlagsMessages} from './feature_flags';
+@@ -3683,18 +3682,6 @@ const AdminDefinition: AdminDefinitionType = {
+                             key: 'PostSettings.BurnOnRead',
+                             title: defineMessage({id: 'admin.posts.sections.burnOnRead.title', defaultMessage: 'Burn-on-Read Messages'}),
+                             description: defineMessage({id: 'admin.posts.sections.burnOnRead.description', defaultMessage: 'Controls for messages that delete automatically a certain time after being read.'}),
+-                            license_sku: LicenseSkus.EnterpriseAdvanced,
+-                            component: LicensedSectionContainer,
+-                            componentProps: {
+-                                requiredSku: LicenseSkus.EnterpriseAdvanced,
+-                                featureDiscoveryConfig: {
+-                                    featureName: 'burn_on_read',
+-                                    title: defineMessage({id: 'admin.burn_on_read_feature_discovery.title', defaultMessage: 'Send burn-on-read messages that are automatically deleted after being read'}),
+-                                    description: defineMessage({id: 'admin.burn_on_read_feature_discovery.description', defaultMessage: 'With Mattermost Enterprise Advanced, users can send transient messages that are automatically deleted a fixed time after they are read by a recipient.'}),
+-                                    learnMoreURL: 'https://docs.mattermost.com/end-user-guide/collaborate/send-messages.html#send-burn-on-read-messages',
+-                                    svgImage: BurnOnReadSVG,
+-                                },
+-                            },
+                             settings: [
+                                 {
+                                     type: 'bool',
+diff --git a/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx b/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx
+index a6b733073d0a..ad5fbf6bda6d 100644
+--- a/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx
++++ b/webapp/channels/src/components/admin_console/admin_definition_burn_on_read.test.tsx
+@@ -3,8 +3,6 @@
+ 
+ import type {AdminConfig} from '@mattermost/types/config';
+ 
+-import {LicenseSkus} from 'utils/constants';
+-
+ import AdminDefinition from './admin_definition';
+ import type {AdminDefinitionSetting, AdminDefinitionConfigSchemaSection} from './types';
+ 
+@@ -105,7 +103,7 @@ describe('AdminDefinition - Burn-on-Read Settings', () => {
+         });
+     });
+ 
+-    test('Burn-on-Read section should use LicensedSectionContainer with proper feature discovery', () => {
++    test('Burn-on-Read section should be available without a license', () => {
+         const postsSection = AdminDefinition.site.subsections.posts;
+         const sections = 'sections' in postsSection.schema! ? postsSection.schema.sections : undefined;
+ 
+@@ -113,17 +111,8 @@ describe('AdminDefinition - Burn-on-Read Settings', () => {
+         const burnOnReadSection = sections?.find((section: AdminDefinitionConfigSchemaSection) => section.key === 'PostSettings.BurnOnRead');
+         expect(burnOnReadSection).toBeDefined();
+ 
+-        // Check that the section uses LicensedSectionContainer
+-        expect(burnOnReadSection?.component).toBeDefined();
+-
+-        // Check that it has proper license SKU requirement
+-        expect(burnOnReadSection?.license_sku).toBe(LicenseSkus.EnterpriseAdvanced);
+-
+-        // Check that component props include feature discovery config
+-        expect(burnOnReadSection?.componentProps).toBeDefined();
+-        expect(burnOnReadSection?.componentProps?.requiredSku).toBe(LicenseSkus.EnterpriseAdvanced);
+-        expect(burnOnReadSection?.componentProps?.featureDiscoveryConfig).toBeDefined();
+-        expect(burnOnReadSection?.componentProps?.featureDiscoveryConfig?.featureName).toBe('burn_on_read');
++        expect(burnOnReadSection?.license_sku).toBeUndefined();
++        expect(burnOnReadSection?.component).toBeUndefined();
+     });
+ 
+     test('Burn-on-Read section isHidden should return true when feature flag is disabled', () => {
+diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
+index af26a4a43d12..d1ef45444912 100644
+--- a/webapp/channels/src/i18n/en.json
++++ b/webapp/channels/src/i18n/en.json
+@@ -2887,14 +2887,6 @@
+     "defaultMessage": "Option name",
+     "description": "Placeholder of the text input used to rename an option value inside the chip's edit menu."
+   },
+-  "admin.burn_on_read_feature_discovery.description": {
+-    "defaultMessage": "With Mattermost Enterprise Advanced, users can send transient messages that are automatically deleted a fixed time after they are read by a recipient.",
+-    "description": "Marketing description on the feature-discovery (upsell) page for burn-on-read messages, shown to admins whose license does not include the feature."
+-  },
+-  "admin.burn_on_read_feature_discovery.title": {
+-    "defaultMessage": "Send burn-on-read messages that are automatically deleted after being read",
+-    "description": "Headline of the feature-discovery (upsell) page for burn-on-read messages in the System Console."
+-  },
+   "admin.cacheSettings.cacheType.lru": {
+     "defaultMessage": "LRU",
+     "description": "Dropdown option name for the in-memory LRU cache backend on the Environment > Cache Settings page; technical acronym, usually untranslated."
+diff --git a/webapp/channels/src/selectors/burn_on_read.test.ts b/webapp/channels/src/selectors/burn_on_read.test.ts
+index 6ef5857bcc1d..bf4e96b31069 100644
+--- a/webapp/channels/src/selectors/burn_on_read.test.ts
++++ b/webapp/channels/src/selectors/burn_on_read.test.ts
+@@ -4,7 +4,6 @@
+ import {getPreferenceKey} from 'mattermost-redux/utils/preference_utils';
+ 
+ import TestHelper from 'packages/mattermost-redux/test/test_helper';
+-import {LicenseSkus} from 'utils/constants';
+ import {TestHelper as WebappTestHelper} from 'utils/test_helper';
+ 
+ import type {GlobalState} from 'types/store';
+@@ -27,10 +26,7 @@ describe('selectors/burn_on_read', () => {
+             entities: {
+                 general: {
+                     config: {},
+-                    license: WebappTestHelper.getLicenseMock({
+-                        IsLicensed: 'true',
+-                        SkuShortName: LicenseSkus.EnterpriseAdvanced,
+-                    }),
++                    license: WebappTestHelper.getLicenseMock({IsLicensed: 'false'}),
+                 },
+                 preferences: {
+                     myPreferences: {},
+@@ -46,66 +42,18 @@ describe('selectors/burn_on_read', () => {
+     });
+ 
+     describe('isBurnOnReadEnabled', () => {
+-        it('should return true when config is enabled AND license is Enterprise Advanced', () => {
++        it('should be enabled without a license when the setting is on', () => {
+             state.entities.general.config.EnableBurnOnRead = 'true';
+-            state.entities.general.license = WebappTestHelper.getLicenseMock({
+-                IsLicensed: 'true',
+-                SkuShortName: LicenseSkus.EnterpriseAdvanced,
+-            });
+-            const result = isBurnOnReadEnabled(state);
+-            expect(result).toBe(true);
+-        });
+-
+-        it('should return true when config is enabled AND license is Entry (legacy tier)', () => {
+-            state.entities.general.config.EnableBurnOnRead = 'true';
+-            state.entities.general.license = WebappTestHelper.getLicenseMock({
+-                IsLicensed: 'true',
+-                SkuShortName: LicenseSkus.Entry,
+-            });
+-            const result = isBurnOnReadEnabled(state);
+-            expect(result).toBe(true);
++            expect(isBurnOnReadEnabled(state)).toBe(true);
+         });
+ 
+-        it('should return false when config is enabled but license is Enterprise (not Advanced)', () => {
+-            state.entities.general.config.EnableBurnOnRead = 'true';
+-            state.entities.general.license = WebappTestHelper.getLicenseMock({
+-                IsLicensed: 'true',
+-                SkuShortName: LicenseSkus.Enterprise,
+-            });
+-            const result = isBurnOnReadEnabled(state);
+-            expect(result).toBe(false);
+-        });
+-
+-        it('should return false when config is enabled but license is Professional', () => {
+-            state.entities.general.config.EnableBurnOnRead = 'true';
+-            state.entities.general.license = WebappTestHelper.getLicenseMock({
+-                IsLicensed: 'true',
+-                SkuShortName: LicenseSkus.Professional,
+-            });
+-            const result = isBurnOnReadEnabled(state);
+-            expect(result).toBe(false);
+-        });
+-
+-        it('should return false when license is Enterprise Advanced but config is disabled', () => {
++        it('should be disabled when the setting is off', () => {
+             state.entities.general.config.EnableBurnOnRead = 'false';
+-            state.entities.general.license = WebappTestHelper.getLicenseMock({
+-                IsLicensed: 'true',
+-                SkuShortName: LicenseSkus.EnterpriseAdvanced,
+-            });
+-            const result = isBurnOnReadEnabled(state);
+-            expect(result).toBe(false);
++            expect(isBurnOnReadEnabled(state)).toBe(false);
+         });
+ 
+-        it('should return false when config.EnableBurnOnRead is not set', () => {
+-            const result = isBurnOnReadEnabled(state);
+-            expect(result).toBe(false);
+-        });
+-
+-        it('should return false when no license exists', () => {
+-            state.entities.general.config.EnableBurnOnRead = 'true';
+-            state.entities.general.license = {} as any;
+-            const result = isBurnOnReadEnabled(state);
+-            expect(result).toBe(false);
++        it('should be disabled when the setting is missing', () => {
++            expect(isBurnOnReadEnabled(state)).toBe(false);
+         });
+     });
+ 
+diff --git a/webapp/channels/src/selectors/burn_on_read.ts b/webapp/channels/src/selectors/burn_on_read.ts
+index 381cf3e6f790..baec211a40b7 100644
+--- a/webapp/channels/src/selectors/burn_on_read.ts
++++ b/webapp/channels/src/selectors/burn_on_read.ts
+@@ -1,35 +1,18 @@
+ // Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+ // See LICENSE.txt for license information.
+ 
+-import type {ClientLicense} from '@mattermost/types/config';
+-
+-import {createSelector} from 'mattermost-redux/selectors/create_selector';
+ import {getCurrentUserId} from 'mattermost-redux/selectors/entities/common';
+-import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
++import {getConfig} from 'mattermost-redux/selectors/entities/general';
+ import {getInt} from 'mattermost-redux/selectors/entities/preferences';
+ 
+-import {isMinimumEnterpriseAdvancedLicense} from 'utils/license_utils';
+-
+ import type {GlobalState} from 'types/store';
+ 
+ // Preference category for storing whether user has seen the Burn-on-Read tour tip
+ export const BURN_ON_READ_TOUR_TIP_PREFERENCE = 'burn_on_read_tour_tip';
+ 
+-/**
+- * Returns whether the Burn-on-Read feature is enabled system-wide AND
+- * the license supports it (Enterprise Advanced or higher).
+- * When enabled, users can send messages that auto-delete after being read by recipients.
+- */
+-export const isBurnOnReadEnabled: (state: GlobalState) => boolean = createSelector(
+-    'isBurnOnReadEnabled',
+-    getConfig,
+-    getLicense,
+-    (config, license: ClientLicense): boolean => {
+-        const configEnabled = config.EnableBurnOnRead === 'true';
+-        const licenseSupportsFeature = isMinimumEnterpriseAdvancedLicense(license);
+-        return configEnabled && licenseSupportsFeature;
+-    },
+-);
++export const isBurnOnReadEnabled = (state: GlobalState): boolean => {
++    return getConfig(state).EnableBurnOnRead === 'true';
++};
+ 
+ /**
+  * Returns the configured duration (in minutes) that Burn-on-Read messages

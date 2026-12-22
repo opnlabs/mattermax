@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Karan Sharma <hello@mrkaran.dev>
+Date: Mon, 21 Dec 2026 16:00:58 +0530
+Subject: [PATCH] feat: turn on rich text editing, recurring scheduled posts
+ and mark all as read
+
+Mattermax-Patch: enable-finished-features.patch
+---
+ server/public/model/feature_flags.go      |  6 +++---
+ server/public/model/feature_flags_test.go | 16 +++++++++++++---
+ 2 files changed, 16 insertions(+), 6 deletions(-)
+
+diff --git a/server/public/model/feature_flags.go b/server/public/model/feature_flags.go
+index ed15847daac7..6d50e08538e6 100644
+--- a/server/public/model/feature_flags.go
++++ b/server/public/model/feature_flags.go
+@@ -204,7 +204,7 @@ func (f *FeatureFlags) SetDefaults() {
+ 	f.EnableSyncAllUsersForRemoteCluster = false
+ 	f.AppsEnabled = false
+ 	f.NormalizeLdapDNs = false
+-	f.WysiwygEditor = false
++	f.WysiwygEditor = true
+ 	f.MoveThreadsEnabled = false
+ 	f.NotificationMonitoring = true
+ 	f.AttributeValueMasking = true
+@@ -218,7 +218,7 @@ func (f *FeatureFlags) SetDefaults() {
+ 
+ 	// DEPRECATED: Disabled by default - mobile clients use direct SSO callback flow
+ 	f.MobileSSOCodeExchange = false
+-	f.EnableShiftEscapeToMarkAllRead = false
++	f.EnableShiftEscapeToMarkAllRead = true
+ 
+ 	f.AutoTranslation = true
+ 
+@@ -261,7 +261,7 @@ func (f *FeatureFlags) SetDefaults() {
+ 
+ 	f.EnableMFIPluginSignaturePublicKey = true
+ 
+-	f.RecurringScheduledPosts = false
++	f.RecurringScheduledPosts = true
+ 
+ 	f.PostDeliveryTracking = false
+ 
+diff --git a/server/public/model/feature_flags_test.go b/server/public/model/feature_flags_test.go
+index d13a8951d5fd..c6dd96ca7a8f 100644
+--- a/server/public/model/feature_flags_test.go
++++ b/server/public/model/feature_flags_test.go
+@@ -79,11 +79,21 @@ func TestFeatureFlagsSetDefaults_RecurringScheduledPosts(t *testing.T) {
+ 	var flags FeatureFlags
+ 	flags.SetDefaults()
+ 
+-	require.False(t, flags.RecurringScheduledPosts, "RecurringScheduledPosts should default to false")
++	require.True(t, flags.RecurringScheduledPosts, "RecurringScheduledPosts should default to true")
++	require.Equal(t, "true", flags.ToMap()["RecurringScheduledPosts"])
++
++	flags.RecurringScheduledPosts = false
+ 	require.Equal(t, "false", flags.ToMap()["RecurringScheduledPosts"])
++}
+ 
+-	flags.RecurringScheduledPosts = true
+-	require.Equal(t, "true", flags.ToMap()["RecurringScheduledPosts"])
++func TestFeatureFlagsSetDefaults_FinishedFeaturesOn(t *testing.T) {
++	var flags FeatureFlags
++	flags.SetDefaults()
++
++	require.True(t, flags.WysiwygEditor)
++	require.True(t, flags.EnableShiftEscapeToMarkAllRead)
++	require.Equal(t, "true", flags.ToMap()["WysiwygEditor"])
++	require.Equal(t, "true", flags.ToMap()["EnableShiftEscapeToMarkAllRead"])
+ }
+ 
+ func TestFeatureFlagsSetDefaults_PostAttributes(t *testing.T) {

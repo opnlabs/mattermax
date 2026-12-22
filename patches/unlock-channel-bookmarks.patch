@@ -1,0 +1,352 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Karan Sharma <hello@mrkaran.dev>
+Date: Mon, 21 Dec 2026 16:09:44 +0530
+Subject: [PATCH] feat: channel bookmarks without a license
+
+Mattermax-Patch: unlock-channel-bookmarks.patch
+---
+ server/channels/api4/channel_bookmark.go      | 25 ------
+ server/channels/api4/channel_bookmark_test.go | 89 ++++++++++---------
+ .../permissions_tree.test.tsx                 | 12 +++
+ .../permissions_tree/permissions_tree.tsx     | 42 +++++----
+ .../channel_bookmarks/utils.test.ts           |  8 +-
+ .../src/components/channel_bookmarks/utils.ts |  8 +-
+ 6 files changed, 87 insertions(+), 97 deletions(-)
+
+diff --git a/server/channels/api4/channel_bookmark.go b/server/channels/api4/channel_bookmark.go
+index 3dcc6dad4a31..5955d98346cd 100644
+--- a/server/channels/api4/channel_bookmark.go
++++ b/server/channels/api4/channel_bookmark.go
+@@ -54,11 +54,6 @@ func (api *API) InitChannelBookmarks() {
+ }
+ 
+ func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+-	if c.App.Channels().License() == nil {
+-		c.Err = model.NewAppError("createChannelBookmark", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
+-		return
+-	}
+-
+ 	connectionID := r.Header.Get(model.ConnectionId)
+ 
+ 	c.RequireChannelId()
+@@ -150,11 +145,6 @@ func createChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
+ func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+-	if c.App.Channels().License() == nil {
+-		c.Err = model.NewAppError("updateChannelBookmark", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
+-		return
+-	}
+-
+ 	connectionID := r.Header.Get(model.ConnectionId)
+ 
+ 	c.RequireChannelId()
+@@ -273,11 +263,6 @@ func updateChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
+ func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.Request) {
+-	if c.App.Channels().License() == nil {
+-		c.Err = model.NewAppError("updateChannelBookmarkSortOrder", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
+-		return
+-	}
+-
+ 	connectionID := r.Header.Get(model.ConnectionId)
+ 
+ 	c.RequireChannelId()
+@@ -379,11 +364,6 @@ func updateChannelBookmarkSortOrder(c *Context, w http.ResponseWriter, r *http.R
+ }
+ 
+ func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+-	if c.App.Channels().License() == nil {
+-		c.Err = model.NewAppError("deleteChannelBookmark", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
+-		return
+-	}
+-
+ 	connectionID := r.Header.Get(model.ConnectionId)
+ 
+ 	c.RequireChannelId()
+@@ -485,11 +465,6 @@ func deleteChannelBookmark(c *Context, w http.ResponseWriter, r *http.Request) {
+ }
+ 
+ func listChannelBookmarksForChannel(c *Context, w http.ResponseWriter, r *http.Request) {
+-	if c.App.Channels().License() == nil {
+-		c.Err = model.NewAppError("listChannelBookmarksForChannel", "api.channel.bookmark.channel_bookmark.license.error", nil, "", http.StatusNotImplemented)
+-		return
+-	}
+-
+ 	c.RequireChannelId()
+ 	if c.Err != nil {
+ 		return
+diff --git a/server/channels/api4/channel_bookmark_test.go b/server/channels/api4/channel_bookmark_test.go
+index 39d6dcdd2151..b1a5d656a817 100644
+--- a/server/channels/api4/channel_bookmark_test.go
++++ b/server/channels/api4/channel_bookmark_test.go
+@@ -17,28 +17,59 @@ import (
+ 	"github.com/stretchr/testify/require"
+ )
+ 
+-func TestCreateChannelBookmark(t *testing.T) {
++func TestChannelBookmarksWithoutLicense(t *testing.T) {
+ 	mainHelper.Parallel(t)
+ 	th := Setup(t).InitBasic(t)
+-	err := th.App.SetPhase2PermissionsMigrationStatus(true)
+-	require.NoError(t, err)
++	require.Nil(t, th.App.Channels().License())
+ 
+-	t.Run("should not work without a license", func(t *testing.T) {
+-		channelBookmark := &model.ChannelBookmark{
+-			ChannelId:   th.BasicChannel.Id,
+-			DisplayName: "Link bookmark test",
+-			LinkUrl:     "https://mattermost.com",
++	ctx := context.Background()
++	channelID := th.BasicChannel.Id
++	createLink := func(name string) *model.ChannelBookmarkWithFileInfo {
++		bookmark, resp, err := th.Client.CreateChannelBookmark(ctx, &model.ChannelBookmark{
++			ChannelId:   channelID,
++			DisplayName: name,
++			LinkUrl:     "https://example.com",
+ 			Type:        model.ChannelBookmarkLink,
+-			Emoji:       ":smile:",
+-		}
++		})
++		require.NoError(t, err)
++		CheckCreatedStatus(t, resp)
++		return bookmark
++	}
+ 
+-		_, _, err := th.Client.CreateChannelBookmark(context.Background(), channelBookmark)
+-		CheckErrorID(t, err, "api.channel.bookmark.channel_bookmark.license.error")
+-	})
++	first := createLink("First")
++	second := createLink("Second")
++
++	updated, resp, err := th.Client.UpdateChannelBookmark(ctx, channelID, first.Id, &model.ChannelBookmarkPatch{DisplayName: new("Renamed")})
++	require.NoError(t, err)
++	CheckOKStatus(t, resp)
++	require.Equal(t, "Renamed", updated.Updated.DisplayName)
++
++	_, resp, err = th.Client.UpdateChannelBookmarkSortOrder(ctx, channelID, first.Id, 1)
++	require.NoError(t, err)
++	CheckOKStatus(t, resp)
++
++	bookmarks, resp, err := th.Client.ListChannelBookmarksForChannel(ctx, channelID, 0)
++	require.NoError(t, err)
++	CheckOKStatus(t, resp)
++	require.Len(t, bookmarks, 2)
++	require.Equal(t, second.Id, bookmarks[0].Id)
++	require.Equal(t, first.Id, bookmarks[1].Id)
++	require.Equal(t, "Renamed", bookmarks[1].DisplayName)
++
++	deleted, resp, err := th.Client.DeleteChannelBookmark(ctx, channelID, first.Id)
++	require.NoError(t, err)
++	CheckOKStatus(t, resp)
++	require.Equal(t, first.Id, deleted.Id)
++	require.NotZero(t, deleted.DeleteAt)
++}
++
++func TestCreateChannelBookmark(t *testing.T) {
++	mainHelper.Parallel(t)
++	th := Setup(t).InitBasic(t)
++	err := th.App.SetPhase2PermissionsMigrationStatus(true)
++	require.NoError(t, err)
+ 
+-	// enable guest accounts and add the license
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+-	th.App.Srv().SetLicense(model.NewTestLicense())
+ 
+ 	guest, guestClient := th.CreateGuestAndClient(t)
+ 
+@@ -284,14 +315,7 @@ func TestEditChannelBookmark(t *testing.T) {
+ 	err := th.App.SetPhase2PermissionsMigrationStatus(true)
+ 	require.NoError(t, err)
+ 
+-	t.Run("should not work without a license", func(t *testing.T) {
+-		_, _, err := th.Client.UpdateChannelBookmark(context.Background(), th.BasicChannel.Id, model.NewId(), &model.ChannelBookmarkPatch{})
+-		CheckErrorID(t, err, "api.channel.bookmark.channel_bookmark.license.error")
+-	})
+-
+-	// enable guest accounts and add the license
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+-	th.App.Srv().SetLicense(model.NewTestLicense())
+ 
+ 	guest, guestClient := th.CreateGuestAndClient(t)
+ 
+@@ -716,14 +740,7 @@ func TestUpdateChannelBookmarkSortOrder(t *testing.T) {
+ 	_ = createBookmark("three", th.BasicPrivateChannel.Id)
+ 	privateBookmark4 := createBookmark("four", th.BasicPrivateChannel.Id)
+ 
+-	t.Run("should not work without a license", func(t *testing.T) {
+-		_, _, err := th.Client.UpdateChannelBookmarkSortOrder(context.Background(), th.BasicChannel.Id, model.NewId(), 1)
+-		CheckErrorID(t, err, "api.channel.bookmark.channel_bookmark.license.error")
+-	})
+-
+-	// enable guest accounts and add the license
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+-	th.App.Srv().SetLicense(model.NewTestLicense())
+ 
+ 	guest, guestClient := th.CreateGuestAndClient(t)
+ 
+@@ -1102,14 +1119,7 @@ func TestDeleteChannelBookmark(t *testing.T) {
+ 
+ 	th.Context.Session().UserId = th.BasicUser.Id // set the user for the session
+ 
+-	t.Run("should not work without a license", func(t *testing.T) {
+-		_, _, err := th.Client.DeleteChannelBookmark(context.Background(), th.BasicChannel.Id, model.NewId())
+-		CheckErrorID(t, err, "api.channel.bookmark.channel_bookmark.license.error")
+-	})
+-
+-	// enable guest accounts and add the license
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+-	th.App.Srv().SetLicense(model.NewTestLicense())
+ 
+ 	guest, guestClient := th.CreateGuestAndClient(t)
+ 
+@@ -1472,14 +1482,7 @@ func TestListChannelBookmarksForChannel(t *testing.T) {
+ 
+ 	th.Context.Session().UserId = th.BasicUser.Id // set the user for the session
+ 
+-	t.Run("should not work without a license", func(t *testing.T) {
+-		_, _, err := th.Client.DeleteChannelBookmark(context.Background(), th.BasicChannel.Id, model.NewId())
+-		CheckErrorID(t, err, "api.channel.bookmark.channel_bookmark.license.error")
+-	})
+-
+-	// enable guest accounts and add the license
+ 	th.App.UpdateConfig(func(cfg *model.Config) { *cfg.GuestAccountsSettings.Enable = true })
+-	th.App.Srv().SetLicense(model.NewTestLicense())
+ 
+ 	guest, guestClient := th.CreateGuestAndClient(t)
+ 
+diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
+index cd6f7ef9d33e..3a2a554e0120 100644
+--- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
++++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.test.tsx
+@@ -281,6 +281,18 @@ describe('components/admin_console/permission_schemes_settings/permission_tree',
+         });
+     });
+ 
++    test('should show channel bookmark permissions without a license', () => {
++        renderWithContext(
++            <PermissionsTree
++                {...defaultProps}
++                license={{IsLicensed: 'false'}}
++            />,
++        );
++        const groups = PermissionGroup.mock.calls[0][0].permissions as Array<Group | Permission>;
++        expect(groups[1].permissions).toContainEqual(expect.objectContaining({id: 'manage_public_channel_bookmarks'}));
++        expect(groups[2].permissions).toContainEqual(expect.objectContaining({id: 'manage_private_channel_bookmarks'}));
++    });
++
+     test('should show channel banner permissions without a license', () => {
+         renderWithContext(
+             <PermissionsTree
+diff --git a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.tsx b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.tsx
+index 7e4bcc32f8d6..d8813e56b989 100644
+--- a/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.tsx
++++ b/webapp/channels/src/components/admin_console/permission_schemes_settings/permissions_tree/permissions_tree.tsx
+@@ -306,28 +306,26 @@ export default class PermissionsTree extends React.PureComponent<Props, State> {
+             privateChannelsGroup.permissions.push(Permissions.CONVERT_PRIVATE_CHANNEL_TO_PUBLIC);
+         }
+ 
+-        if (license?.IsLicensed === 'true') {
+-            publicChannelsGroup.permissions.push({
+-                id: 'manage_public_channel_bookmarks',
+-                combined: true,
+-                permissions: [
+-                    Permissions.ADD_BOOKMARK_PUBLIC_CHANNEL,
+-                    Permissions.EDIT_BOOKMARK_PUBLIC_CHANNEL,
+-                    Permissions.DELETE_BOOKMARK_PUBLIC_CHANNEL,
+-                    Permissions.ORDER_BOOKMARK_PUBLIC_CHANNEL,
+-                ],
+-            });
+-            privateChannelsGroup.permissions.push({
+-                id: 'manage_private_channel_bookmarks',
+-                combined: true,
+-                permissions: [
+-                    Permissions.ADD_BOOKMARK_PRIVATE_CHANNEL,
+-                    Permissions.EDIT_BOOKMARK_PRIVATE_CHANNEL,
+-                    Permissions.DELETE_BOOKMARK_PRIVATE_CHANNEL,
+-                    Permissions.ORDER_BOOKMARK_PRIVATE_CHANNEL,
+-                ],
+-            });
+-        }
++        publicChannelsGroup.permissions.push({
++            id: 'manage_public_channel_bookmarks',
++            combined: true,
++            permissions: [
++                Permissions.ADD_BOOKMARK_PUBLIC_CHANNEL,
++                Permissions.EDIT_BOOKMARK_PUBLIC_CHANNEL,
++                Permissions.DELETE_BOOKMARK_PUBLIC_CHANNEL,
++                Permissions.ORDER_BOOKMARK_PUBLIC_CHANNEL,
++            ],
++        });
++        privateChannelsGroup.permissions.push({
++            id: 'manage_private_channel_bookmarks',
++            combined: true,
++            permissions: [
++                Permissions.ADD_BOOKMARK_PRIVATE_CHANNEL,
++                Permissions.EDIT_BOOKMARK_PRIVATE_CHANNEL,
++                Permissions.DELETE_BOOKMARK_PRIVATE_CHANNEL,
++                Permissions.ORDER_BOOKMARK_PRIVATE_CHANNEL,
++            ],
++        });
+ 
+         publicChannelsGroup.permissions.push(Permissions.MANAGE_PUBLIC_CHANNEL_BANNER);
+         privateChannelsGroup.permissions.push(Permissions.MANAGE_PRIVATE_CHANNEL_BANNER);
+diff --git a/webapp/channels/src/components/channel_bookmarks/utils.test.ts b/webapp/channels/src/components/channel_bookmarks/utils.test.ts
+index fee8bae39384..d2b65ed74d0b 100644
+--- a/webapp/channels/src/components/channel_bookmarks/utils.test.ts
++++ b/webapp/channels/src/components/channel_bookmarks/utils.test.ts
+@@ -2,13 +2,14 @@
+ // See LICENSE.txt for license information.
+ 
+ import type {ChannelBookmark} from '@mattermost/types/channel_bookmarks';
++import type {GlobalState} from '@mattermost/types/store';
+ 
+ import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
+ 
+ import {shouldOpenInNewTab} from 'utils/url';
+ import {copyToClipboard} from 'utils/utils';
+ 
+-import {bookmarkHasLinkUrl, copyBookmarkLink, shouldOpenBookmarkInNewTab} from './utils';
++import {bookmarkHasLinkUrl, copyBookmarkLink, getIsChannelBookmarksEnabled, shouldOpenBookmarkInNewTab} from './utils';
+ 
+ jest.mock('utils/url', () => ({
+     shouldOpenInNewTab: jest.fn(),
+@@ -36,6 +37,11 @@ function makeBookmark(overrides: Partial<ChannelBookmark> = {}): ChannelBookmark
+     } as ChannelBookmark;
+ }
+ 
++test('getIsChannelBookmarksEnabled returns true without a license', () => {
++    const state = {entities: {general: {license: {IsLicensed: 'false'}}}} as unknown as GlobalState;
++    expect(getIsChannelBookmarksEnabled(state)).toBe(true);
++});
++
+ describe('bookmarkHasLinkUrl', () => {
+     test('returns true for link bookmarks with link_url', () => {
+         expect(bookmarkHasLinkUrl(makeBookmark({type: 'link', link_url: 'https://example.com'}))).toBe(true);
+diff --git a/webapp/channels/src/components/channel_bookmarks/utils.ts b/webapp/channels/src/components/channel_bookmarks/utils.ts
+index 29586cb04f10..5a369fd919d1 100644
+--- a/webapp/channels/src/components/channel_bookmarks/utils.ts
++++ b/webapp/channels/src/components/channel_bookmarks/utils.ts
+@@ -11,7 +11,7 @@ import type {GlobalState} from '@mattermost/types/store';
+ import {Permissions} from 'mattermost-redux/constants';
+ import {getChannelBookmarks} from 'mattermost-redux/selectors/entities/channel_bookmarks';
+ import {getChannel, getMyChannelMember} from 'mattermost-redux/selectors/entities/channels';
+-import {getConfig, getLicense} from 'mattermost-redux/selectors/entities/general';
++import {getConfig} from 'mattermost-redux/selectors/entities/general';
+ import {haveIChannelPermission} from 'mattermost-redux/selectors/entities/roles';
+ import {insertWithoutDuplicates} from 'mattermost-redux/utils/array_utils';
+ import {getFileDownloadUrl} from 'mattermost-redux/utils/file_utils';
+@@ -117,11 +117,7 @@ export const useCanGetLinkPreviews = () => {
+     return useSelector((state: GlobalState) => getConfig(state).EnableLinkPreviews === 'true');
+ };
+ 
+-export const getIsChannelBookmarksEnabled = (state: GlobalState) => {
+-    const license = getLicense(state);
+-
+-    return license?.IsLicensed === 'true';
+-};
++export const getIsChannelBookmarksEnabled: (state: GlobalState) => boolean = () => true;
+ 
+ export const useChannelBookmarks = (channelId: string) => {
+     const dispatch = useDispatch();

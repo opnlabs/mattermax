@@ -1,0 +1,817 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Karan Sharma <hello@mrkaran.dev>
+Date: Mon, 21 Dec 2026 16:13:00 +0530
+Subject: [PATCH] feat: also send thread replies to the channel
+
+Mattermax-Patch: thread-reply-broadcast.patch
+---
+ .../api4/thread_reply_broadcast_test.go       | 182 ++++++++++++++++++
+ server/channels/app/post.go                   |  48 ++++-
+ server/channels/app/thread_reply_broadcast.go | 126 ++++++++++++
+ server/channels/store/sqlstore/post_store.go  |   9 +
+ server/public/model/post.go                   |  11 ++
+ .../advanced_text_editor.scss                 |  16 ++
+ .../advanced_text_editor.test.tsx             |  45 +++++
+ .../advanced_text_editor.tsx                  |  24 +++
+ .../components/post/post_component.test.tsx   |  28 +++
+ .../src/components/post/post_component.tsx    |   6 +-
+ .../thread_broadcast_link.scss                |  11 ++
+ .../channel_threads/thread_broadcast_link.tsx |  51 +++++
+ webapp/channels/src/i18n/en.json              |  16 ++
+ 13 files changed, 567 insertions(+), 6 deletions(-)
+ create mode 100644 server/channels/api4/thread_reply_broadcast_test.go
+ create mode 100644 server/channels/app/thread_reply_broadcast.go
+ create mode 100644 webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.scss
+ create mode 100644 webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.tsx
+
+diff --git a/server/channels/api4/thread_reply_broadcast_test.go b/server/channels/api4/thread_reply_broadcast_test.go
+new file mode 100644
+index 000000000000..08eac921e2ff
+--- /dev/null
++++ b/server/channels/api4/thread_reply_broadcast_test.go
+@@ -0,0 +1,182 @@
++// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
++// See LICENSE.txt for license information.
++
++package api4
++
++import (
++	"context"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++
++	"github.com/mattermost/mattermost/server/public/model"
++)
++
++func TestThreadReplyBroadcast(t *testing.T) {
++	mainHelper.Parallel(t)
++	th := Setup(t).InitBasic(t)
++	ctx := context.Background()
++	channel := th.CreatePrivateChannel(t)
++	member, client := newChannelMemberClient(t, th, channel)
++	root, _, err := th.Client.CreatePost(ctx, &model.Post{ChannelId: channel.Id, Message: "Release plan"})
++	require.NoError(t, err)
++	broadcast := func(t *testing.T, message string) (*model.Post, *model.Post) {
++		t.Helper()
++		post := &model.Post{ChannelId: channel.Id, RootId: root.Id, Message: message}
++		post.AddProp(model.PostPropsBroadcastToChannel, true)
++		reply, _, err := client.CreatePost(ctx, post)
++		require.NoError(t, err)
++		require.Equal(t, root.Id, reply.RootId)
++		require.Nil(t, reply.GetProp(model.PostPropsBroadcastToChannel))
++		id, ok := reply.GetProp(model.PostPropsBroadcastCopyID).(string)
++		require.True(t, ok)
++		copyPost, _, err := client.GetPost(ctx, id, "")
++		require.NoError(t, err)
++		require.Empty(t, copyPost.RootId)
++		require.Equal(t, reply.Id, copyPost.GetProp(model.PostPropsBroadcastReplyID))
++		require.Equal(t, root.Id, copyPost.GetProp(model.PostPropsBroadcastRootID))
++		require.Equal(t, channel.Id, copyPost.ChannelId)
++		require.Equal(t, member.Id, copyPost.UserId)
++		require.Equal(t, message, copyPost.Message)
++		return reply, copyPost
++	}
++
++	t.Run("one thread reply and one silent channel post", func(t *testing.T) {
++		reply, copyPost := broadcast(t, "Ready @"+th.BasicUser.Username)
++		require.False(t, reply.HasSilentNotification())
++		require.True(t, copyPost.HasSilentNotification())
++		unread, appErr := th.App.GetChannelUnread(th.Context, channel.Id, th.BasicUser.Id)
++		require.Nil(t, appErr)
++		require.Equal(t, int64(1), unread.MentionCount)
++		require.Zero(t, unread.MentionCountRoot)
++		thread, _, err := client.GetPostThread(ctx, root.Id, "", false)
++		require.NoError(t, err)
++		require.Contains(t, thread.Posts, reply.Id)
++		require.NotContains(t, thread.Posts, copyPost.Id)
++		timeline, _, err := client.GetPostsForChannel(ctx, channel.Id, 0, 60, "", true, false)
++		require.NoError(t, err)
++		require.Contains(t, timeline.Order, copyPost.Id)
++		require.NotContains(t, timeline.Order, reply.Id)
++	})
++
++	t.Run("edits sync both ways and cannot redirect the link", func(t *testing.T) {
++		reply, copyPost := broadcast(t, "Soon")
++		for _, pair := range [][2]*model.Post{{reply, copyPost}, {copyPost, reply}} {
++			message := "updated " + pair[0].Id
++			_, _, err := client.PatchPost(ctx, pair[0].Id, &model.PostPatch{Message: &message, Props: &model.StringInterface{model.PostPropsBroadcastCopyID: root.Id}})
++			require.NoError(t, err)
++			other, _, err := client.GetPost(ctx, pair[1].Id, "")
++			require.NoError(t, err)
++			require.Equal(t, message, other.Message)
++		}
++	})
++
++	t.Run("deleting either post deletes both", func(t *testing.T) {
++		for _, deleteCopy := range []bool{false, true} {
++			reply, copyPost := broadcast(t, "Remove me")
++			id := reply.Id
++			if deleteCopy {
++				id = copyPost.Id
++			}
++			_, err := client.DeletePost(ctx, id)
++			require.NoError(t, err)
++			for _, post := range []*model.Post{reply, copyPost} {
++				_, resp, err := client.GetPost(ctx, post.Id, "")
++				require.Error(t, err)
++				CheckNotFoundStatus(t, resp)
++			}
++		}
++	})
++
++	t.Run("permanent deletion also removes the linked post", func(t *testing.T) {
++		reply, copyPost := broadcast(t, "Remove permanently")
++		_, err := th.LocalClient.PermanentDeletePost(ctx, copyPost.Id)
++		require.NoError(t, err)
++		_, resp, err := th.SystemAdminClient.GetPostIncludeDeleted(ctx, reply.Id, "")
++		require.Error(t, err)
++		CheckNotFoundStatus(t, resp)
++	})
++
++	t.Run("ordinary replies cannot forge links", func(t *testing.T) {
++		post := &model.Post{ChannelId: channel.Id, RootId: root.Id, Message: "No broadcast"}
++		post.AddProp(model.PostPropsBroadcastCopyID, root.Id)
++		reply, _, err := client.CreatePost(ctx, post)
++		require.NoError(t, err)
++		require.Nil(t, reply.GetProp(model.PostPropsBroadcastCopyID))
++	})
++
++	t.Run("cannot broadcast to a private channel without access", func(t *testing.T) {
++		_, outsider := newChannelMemberClient(t, th, th.BasicChannel)
++		post := &model.Post{ChannelId: channel.Id, RootId: root.Id, Message: "Forbidden"}
++		post.AddProp(model.PostPropsBroadcastToChannel, true)
++		_, resp, err := outsider.CreatePost(ctx, post)
++		require.Error(t, err)
++		CheckForbiddenStatus(t, resp)
++	})
++
++	t.Run("a member cannot broadcast in a read-only channel", func(t *testing.T) {
++		readOnly := th.CreatePrivateChannel(t)
++		th.AddUserToChannel(t, member, readOnly)
++		root, _, err := th.Client.CreatePost(ctx, &model.Post{ChannelId: readOnly.Id, Message: "Announcement"})
++		require.NoError(t, err)
++		require.NoError(t, th.App.SetPhase2PermissionsMigrationStatus(true))
++		th.PatchChannelModerationsForMembers(t, readOnly.Id, model.PermissionCreatePost.Id, false)
++		post := &model.Post{ChannelId: readOnly.Id, RootId: root.Id, Message: "Forbidden"}
++		post.AddProp(model.PostPropsBroadcastToChannel, true)
++		_, resp, err := client.CreatePost(ctx, post)
++		require.Error(t, err)
++		CheckForbiddenStatus(t, resp)
++	})
++
++	t.Run("a file-only DM reply shares a permalink and retrying keeps the same pair", func(t *testing.T) {
++		dm := th.CreateDmChannel(t, member)
++		root, _, err := th.Client.CreatePost(ctx, &model.Post{ChannelId: dm.Id, Message: "Share the notes"})
++		require.NoError(t, err)
++		upload, _, err := client.UploadFile(ctx, []byte("release notes"), dm.Id, "notes.txt")
++		require.NoError(t, err)
++		post := &model.Post{ChannelId: dm.Id, RootId: root.Id, FileIds: model.StringArray{upload.FileInfos[0].Id}, PendingPostId: model.NewId()}
++		post.AddProp(model.PostPropsBroadcastToChannel, true)
++		reply, _, err := client.CreatePost(ctx, post)
++		require.NoError(t, err)
++		require.Equal(t, post.FileIds, reply.FileIds)
++		id, ok := reply.GetProp(model.PostPropsBroadcastCopyID).(string)
++		require.True(t, ok)
++		copyPost, _, err := th.Client.GetPost(ctx, id, "")
++		require.NoError(t, err)
++		require.Empty(t, copyPost.FileIds)
++		require.Contains(t, copyPost.Message, "/_redirect/pl/"+root.Id)
++		retry, _, err := client.CreatePost(ctx, post)
++		require.NoError(t, err)
++		require.Equal(t, reply.Id, retry.Id)
++		require.Equal(t, id, retry.GetProp(model.PostPropsBroadcastCopyID))
++	})
++
++	t.Run("deleting a thread removes its broadcasts", func(t *testing.T) {
++		_, copyPost := broadcast(t, "Last update")
++		_, err := th.Client.DeletePost(ctx, root.Id)
++		require.NoError(t, err)
++		_, resp, err := client.GetPost(ctx, copyPost.Id, "")
++		require.Error(t, err)
++		CheckNotFoundStatus(t, resp)
++	})
++}
++
++func TestThreadReplyBroadcastSlowmode(t *testing.T) {
++	mainHelper.Parallel(t)
++	th := Setup(t).InitBasic(t)
++	ctx := context.Background()
++	channel := th.CreatePublicChannel(t)
++	_, client := newChannelMemberClient(t, th, channel)
++	root, _, err := th.Client.CreatePost(ctx, &model.Post{ChannelId: channel.Id, Message: "Root"})
++	require.NoError(t, err)
++	_, err = storeChannelPostingRules(t, th.Client, channel.Id, model.ChannelPostingRules{SlowmodeSeconds: 60})
++	require.NoError(t, err)
++	post := &model.Post{ChannelId: channel.Id, RootId: root.Id, Message: "One send"}
++	post.AddProp(model.PostPropsBroadcastToChannel, true)
++	reply, _, err := client.CreatePost(ctx, post)
++	require.NoError(t, err)
++	require.NotEmpty(t, reply.GetProp(model.PostPropsBroadcastCopyID))
++	_, _, err = client.CreatePost(ctx, post)
++	CheckErrorID(t, err, "api.post.create_post.slowmode.app_error")
++	CheckErrorID(t, postMessage(client, channel.Id, ""), "api.post.create_post.slowmode.app_error")
++}
+diff --git a/server/channels/app/post.go b/server/channels/app/post.go
+index 76be172f0051..b523e7e6781d 100644
+--- a/server/channels/app/post.go
++++ b/server/channels/app/post.go
+@@ -83,7 +83,7 @@ func (a *App) CreatePostAsUserWithFlags(rctx request.CTX, post *model.Post, curr
+ 	_, fromWebhook := post.GetProps()[model.PostPropsFromWebhook]
+ 	_, fromBot := post.GetProps()[model.PostPropsFromBot]
+ 	isCRTEnabled := a.IsCRTEnabledForUser(rctx, post.UserId)
+-	isCRTReply := post.RootId != "" && isCRTEnabled
++	isCRTReply := post.RootId != "" && isCRTEnabled && rp.GetProp(model.PostPropsBroadcastCopyID) == nil
+ 	if !fromWebhook && !fromBot && !isCRTReply {
+ 		if _, err := a.MarkChannelsAsViewed(rctx, []string{post.ChannelId}, post.UserId, currentSessionId, true, isCRTEnabled); err != nil {
+ 			rctx.Logger().Warn(
+@@ -246,6 +246,7 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
+ 	// below once the author is known to be a bot.
+ 	botDisplayOverrides := captureBotDisplayOverrides(post)
+ 
++	broadcast := post.GetProp(model.PostPropsBroadcastToChannel) == true && post.RootId != "" && post.Type == model.PostTypeDefault && !post.IsRemote()
+ 	post.SanitizeProps()
+ 
+ 	var pchan chan store.StoreResult[*model.PostList]
+@@ -444,7 +445,7 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
+ 	// saving file IDs here to later attach them to post.
+ 	// For BoR posts, store layer removes file IDs so we need to retain them here.
+ 	fileIDs := post.FileIds
+-	rpost, nErr := a.Srv().Store().Post().Save(rctx, post)
++	rpost, copyPost, nErr := a.savePostWithBroadcast(rctx, post, broadcast)
+ 	if nErr != nil {
+ 		var appErr *model.AppError
+ 		var invErr *store.ErrInvalidInput
+@@ -568,6 +569,14 @@ func (a *App) CreatePost(rctx request.CTX, post *model.Post, channel *model.Chan
+ 		rctx.Logger().Warn("Failed to handle post events", mlog.Err(err))
+ 	}
+ 
++	if copyPost != nil {
++		copyPost = a.PreparePostForClientWithEmbedsAndImages(rctx, copyPost, &model.PreparePostForClientOpts{IsNewPost: true})
++		a.applyPostWillBeConsumedHook(rctx, &copyPost)
++		if err := a.handlePostEvents(rctx, copyPost, user, channel, false, nil, false); err != nil {
++			rctx.Logger().Warn("Failed to handle broadcast events", mlog.Err(err))
++		}
++	}
++
+ 	// Send any ephemeral posts after the post is created to ensure it shows up after the latest post created
+ 	if ephemeralPost != nil {
+ 		a.SendEphemeralPost(rctx, post.UserId, ephemeralPost)
+@@ -798,7 +807,7 @@ func (a *App) handlePostEvents(rctx request.CTX, post *model.Post, user *model.U
+ 		return err
+ 	}
+ 
+-	if post.Type != model.PostTypeAutoResponder { // don't respond to an auto-responder
++	if post.Type != model.PostTypeAutoResponder && post.GetProp(model.PostPropsBroadcastReplyID) == nil { // don't respond to an auto-responder
+ 		a.Srv().Go(func() {
+ 			_, err := a.SendAutoResponseIfNecessary(rctx, channel, user, post)
+ 			if err != nil {
+@@ -919,6 +928,10 @@ func (a *App) DeleteEphemeralPost(rctx request.CTX, userID, postID string) {
+ }
+ 
+ func (a *App) UpdatePost(rctx request.CTX, receivedUpdatedPost *model.Post, updatePostOptions *model.UpdatePostOptions) (*model.Post, bool, *model.AppError) {
++	return a.updatePost(rctx, receivedUpdatedPost, updatePostOptions, true)
++}
++
++func (a *App) updatePost(rctx request.CTX, receivedUpdatedPost *model.Post, updatePostOptions *model.UpdatePostOptions, syncBroadcast bool) (*model.Post, bool, *model.AppError) {
+ 	if updatePostOptions == nil {
+ 		updatePostOptions = model.DefaultUpdatePostOptions()
+ 	}
+@@ -1144,6 +1157,12 @@ func (a *App) UpdatePost(rctx request.CTX, receivedUpdatedPost *model.Post, upda
+ 		}
+ 	}
+ 
++	if syncBroadcast && rpost.Message != oldPost.Message {
++		if appErr := a.syncBroadcastMessage(rctx, rpost); appErr != nil {
++			return nil, false, appErr
++		}
++	}
++
+ 	pCtx := pluginContext(rctx)
+ 	pluginOldPost := oldPost.ForPlugin()
+ 	pluginNewPost := newPost.ForPlugin()
+@@ -2279,6 +2298,11 @@ func (a *App) DeletePost(rctx request.CTX, postID, deleteByID string) (*model.Po
+ 		return nil, err
+ 	}
+ 
++	linked, appErr := a.broadcastsForDeletion(rctx, post, false)
++	if appErr != nil {
++		return nil, appErr
++	}
++
+ 	err = a.Srv().Store().Post().Delete(rctx, postID, model.GetMillis(), deleteByID)
+ 	if err != nil {
+ 		var nfErr *store.ErrNotFound
+@@ -2310,6 +2334,11 @@ func (a *App) DeletePost(rctx request.CTX, postID, deleteByID string) (*model.Po
+ 		return nil, appErr
+ 	}
+ 
++	for _, id := range linked {
++		if _, appErr = a.DeletePost(rctx, id, deleteByID); appErr != nil {
++			return nil, appErr
++		}
++	}
+ 	return post, nil
+ }
+ 
+@@ -3684,6 +3713,11 @@ func (a *App) PermanentDeletePost(rctx request.CTX, postID, deleteByID string) *
+ 		return model.NewAppError("DeletePost", "app.post.get.app_error", nil, "", http.StatusBadRequest).Wrap(err)
+ 	}
+ 
++	linked, appErr := a.broadcastsForDeletion(rctx, post, true)
++	if appErr != nil {
++		return appErr
++	}
++
+ 	postHasFiles := len(post.FileIds) > 0
+ 
+ 	// If the post is a burn-on-read post, we should get the original post contents
+@@ -3715,11 +3749,15 @@ func (a *App) PermanentDeletePost(rctx request.CTX, postID, deleteByID string) *
+ 		}
+ 	}
+ 
+-	appErr := a.CleanUpAfterPostDeletion(rctx, post, deleteByID)
+-	if appErr != nil {
++	if appErr := a.CleanUpAfterPostDeletion(rctx, post, deleteByID); appErr != nil {
+ 		return appErr
+ 	}
+ 
++	for _, id := range linked {
++		if appErr := a.PermanentDeletePost(rctx, id, deleteByID); appErr != nil {
++			return appErr
++		}
++	}
+ 	return nil
+ }
+ 
+diff --git a/server/channels/app/thread_reply_broadcast.go b/server/channels/app/thread_reply_broadcast.go
+new file mode 100644
+index 000000000000..64e8861f40a8
+--- /dev/null
++++ b/server/channels/app/thread_reply_broadcast.go
+@@ -0,0 +1,126 @@
++// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
++// See LICENSE.txt for license information.
++
++package app
++
++import (
++	"errors"
++	"net/http"
++	"strings"
++
++	"github.com/mattermost/mattermost/server/public/model"
++	"github.com/mattermost/mattermost/server/public/shared/request"
++	"github.com/mattermost/mattermost/server/v8/channels/store"
++)
++
++func (a *App) broadcastMessage(reply *model.Post) string {
++	if strings.TrimSpace(reply.Message) == "" {
++		return a.GetSiteURL() + "/_redirect/pl/" + reply.RootId
++	}
++	return reply.Message
++}
++
++func (a *App) savePostWithBroadcast(rctx request.CTX, post *model.Post, broadcast bool) (*model.Post, *model.Post, error) {
++	posts := a.Srv().Store().Post()
++	if !broadcast {
++		saved, err := posts.Save(rctx, post)
++		return saved, nil, err
++	}
++
++	if appErr := userCreatePostPermissionCheckWithApp(rctx, a, post.UserId, post.ChannelId); appErr != nil {
++		return nil, nil, appErr
++	}
++	copyPost := &model.Post{
++		ChannelId: post.ChannelId,
++		UserId:    post.UserId,
++		CreateAt:  post.CreateAt,
++		Message:   a.broadcastMessage(post),
++		Hashtags:  post.Hashtags,
++	}
++	copyPost.AddProp(model.PostPropsSilentNotification, true)
++	copyPost.AddProp(model.PostPropsBroadcastRootID, post.RootId)
++	for _, key := range []string{model.PostPropsPreviewedPost, model.PostPropsChannelMentions, model.PostPropsFromBot} {
++		if value := post.GetProp(key); value != nil {
++			copyPost.AddProp(key, value)
++		}
++	}
++	saved, _, err := posts.SaveMultiple(rctx, []*model.Post{post, copyPost})
++	if err != nil {
++		return nil, nil, err
++	}
++	return saved[0], saved[1], nil
++}
++
++func (a *App) broadcastPartner(rctx request.CTX, post *model.Post, includeDeleted bool) (*model.Post, *model.AppError) {
++	key := model.PostPropsBroadcastCopyID
++	if post.RootId == "" {
++		key = model.PostPropsBroadcastReplyID
++	}
++	id, _ := post.GetProp(key).(string)
++	if id == "" {
++		return nil, nil
++	}
++
++	partner, err := a.Srv().Store().Post().GetSingle(RequestContextWithMaster(rctx), id, includeDeleted)
++	var missing *store.ErrNotFound
++	if errors.As(err, &missing) {
++		return nil, nil
++	}
++	if err != nil {
++		return nil, model.NewAppError("broadcastPartner", "app.post.get.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
++	}
++
++	reply, copyPost := post, partner
++	if post.RootId == "" {
++		reply, copyPost = partner, post
++	}
++	if reply.RootId == "" || copyPost.RootId != "" || reply.UserId != copyPost.UserId || reply.ChannelId != copyPost.ChannelId ||
++		reply.GetProp(model.PostPropsBroadcastCopyID) != copyPost.Id || copyPost.GetProp(model.PostPropsBroadcastReplyID) != reply.Id ||
++		copyPost.GetProp(model.PostPropsBroadcastRootID) != reply.RootId {
++		return nil, nil
++	}
++	return partner, nil
++}
++
++func (a *App) syncBroadcastMessage(rctx request.CTX, post *model.Post) *model.AppError {
++	partner, appErr := a.broadcastPartner(rctx, post, false)
++	if appErr != nil || partner == nil {
++		return appErr
++	}
++	partner.Message = post.Message
++	if post.RootId != "" {
++		partner.Message = a.broadcastMessage(post)
++	}
++	_, _, appErr = a.updatePost(rctx, partner, &model.UpdatePostOptions{SafeUpdate: true}, false)
++	return appErr
++}
++
++func (a *App) broadcastsForDeletion(rctx request.CTX, post *model.Post, permanent bool) ([]string, *model.AppError) {
++	var linked []string
++	partner, appErr := a.broadcastPartner(rctx, post, permanent)
++	if appErr != nil {
++		return nil, appErr
++	}
++	if partner != nil {
++		linked = append(linked, partner.Id)
++	}
++	if post.RootId == "" && post.ReplyCount > 0 && post.DeleteAt == 0 {
++		thread, err := a.Srv().Store().Post().Get(RequestContextWithMaster(rctx), post.Id, model.GetPostsOptions{}, "", a.Config().GetSanitizeOptions())
++		if err != nil {
++			return nil, model.NewAppError("broadcastsForDeletion", "app.post.get.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
++		}
++		for _, reply := range thread.Posts {
++			if reply.RootId != post.Id {
++				continue
++			}
++			copyPost, appErr := a.broadcastPartner(rctx, reply, permanent)
++			if appErr != nil {
++				return nil, appErr
++			}
++			if copyPost != nil {
++				linked = append(linked, copyPost.Id)
++			}
++		}
++	}
++	return linked, nil
++}
+diff --git a/server/channels/store/sqlstore/post_store.go b/server/channels/store/sqlstore/post_store.go
+index c56f1687fc86..81e85ec06325 100644
+--- a/server/channels/store/sqlstore/post_store.go
++++ b/server/channels/store/sqlstore/post_store.go
+@@ -197,6 +197,15 @@ func (s *SqlPostStore) SaveMultiple(rctx request.CTX, posts []*model.Post) ([]*m
+ 			return nil, idx, store.NewErrInvalidInput("Post", "id", post.Id)
+ 		}
+ 		post.PreSave()
++	}
++
++	if len(posts) == 2 && posts[0].RootId != "" && posts[1].GetProp(model.PostPropsBroadcastRootID) == posts[0].RootId {
++		reply, copyPost := posts[0], posts[1]
++		reply.AddProp(model.PostPropsBroadcastCopyID, copyPost.Id)
++		copyPost.AddProp(model.PostPropsBroadcastReplyID, reply.Id)
++	}
++
++	for idx, post := range posts {
+ 		maxPostSize := s.GetMaxPostSize()
+ 
+ 		if err := post.IsValid(maxPostSize); err != nil {
+diff --git a/server/public/model/post.go b/server/public/model/post.go
+index 76cc8fad9d9a..af18c4e49e68 100644
+--- a/server/public/model/post.go
++++ b/server/public/model/post.go
+@@ -108,6 +108,10 @@ const (
+ 	PostPropsPreviewedPost            = "previewed_post"
+ 	PostPropsForceNotification        = "force_notification"
+ 	PostPropsSilentNotification       = "silent_notification"
++	PostPropsBroadcastToChannel       = "broadcast_to_channel"
++	PostPropsBroadcastCopyID          = "broadcast_copy_id"
++	PostPropsBroadcastReplyID         = "broadcast_reply_id"
++	PostPropsBroadcastRootID          = "broadcast_root_id"
+ 	PostPropsChannelMentions          = "channel_mentions"
+ 	PostPropsCurrentTeamId            = "current_team_id"
+ 	PostPropsUnsafeLinks              = "unsafe_links"
+@@ -638,6 +642,10 @@ func (o *Post) SanitizeProps() {
+ 	}
+ 	membersToSanitize := []string{
+ 		PropsAddChannelMember,
++		PostPropsBroadcastToChannel,
++		PostPropsBroadcastCopyID,
++		PostPropsBroadcastReplyID,
++		PostPropsBroadcastRootID,
+ 	}
+ 
+ 	// Notification-policy markers (silent_notification, force_notification) are
+@@ -736,6 +744,9 @@ func (o *Post) SanitizeNonIdentityProps() {
+ // path to carry override_username/override_icon_url through interactive action
+ // updates (see app/integration_action.go).
+ var postIdentityPropsPreservedOnUpdate = []string{
++	PostPropsBroadcastCopyID,
++	PostPropsBroadcastReplyID,
++	PostPropsBroadcastRootID,
+ 	PostPropsSilentNotification,
+ 	PostPropsFromBot,
+ 	PostPropsFromWebhook,
+diff --git a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.scss b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.scss
+index dea90709adc4..0be478661c2c 100644
+--- a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.scss
++++ b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.scss
+@@ -111,6 +111,22 @@
+         }
+     }
+ 
++    &__broadcast {
++        display: flex;
++        align-items: center;
++        margin: 6px 24px 0;
++        cursor: pointer;
++        font-size: 12px;
++        font-weight: 400;
++        gap: 6px;
++        overflow-wrap: anywhere;
++
++        input[type='checkbox'] {
++            margin: 0;
++            accent-color: var(--button-bg);
++        }
++    }
++
+     &__action-button {
+         display: flex;
+         width: 32px;
+diff --git a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.test.tsx b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.test.tsx
+index ba4de3eea015..a63a32a1816e 100644
+--- a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.test.tsx
++++ b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.test.tsx
+@@ -209,6 +209,51 @@ describe('components/avanced_text_editor/advanced_text_editor', () => {
+         jest.useRealTimers();
+     });
+ 
++    it.each([false, true])('broadcasts only the checked reply and resets after sending (thread view %s)', async (isThreadView) => {
++        const root = TestHelper.getPostMock({id: 'root', channel_id: channelId, type: ''});
++        const state = mergeObjects(initialState, {
++            entities: {
++                channels: {channels: {[channelId]: {name: 'releases'}}},
++                posts: {posts: {[root.id]: root}},
++            },
++        });
++        renderWithContext(
++            <AdvancedTextEditor
++                {...baseProps}
++                rootId={root.id}
++                isThreadView={isThreadView}
++                location={Locations.RHS_COMMENT}
++            />,
++            state,
++        );
++
++        const checkbox = screen.getByRole('checkbox', {name: 'Also send to ~releases'});
++        expect(checkbox).not.toBeChecked();
++        await userEvent.click(checkbox);
++        expect(checkbox).toBeChecked();
++        const textbox = screen.getByPlaceholderText('Reply to this thread...');
++        fireEvent.input(textbox, {target: {value: 'Ready'}});
++        await userEvent.click(screen.getByTestId('SendMessageButton'));
++        expect(mockedOnSubmit).toHaveBeenLastCalledWith(
++            channelId, root.id, expect.objectContaining({message: 'Ready', props: {broadcast_to_channel: true}}), expect.anything(), undefined,
++        );
++        expect(checkbox).not.toBeChecked();
++        fireEvent.input(textbox, {target: {value: 'Private to thread'}});
++        await userEvent.click(screen.getByTestId('SendMessageButton'));
++        expect(mockedOnSubmit.mock.calls.at(-1)?.[2].props?.broadcast_to_channel).toBeUndefined();
++    });
++
++    it.each([Constants.DM_CHANNEL, Constants.GM_CHANNEL])('uses a direct message label in %s', (type) => {
++        renderWithContext(
++            <AdvancedTextEditor
++                {...baseProps}
++                rootId='root'
++            />,
++            mergeObjects(initialState, {entities: {channels: {channels: {[channelId]: {type}}}}}),
++        );
++        expect(screen.getByRole('checkbox', {name: 'Also send as a direct message'})).not.toBeChecked();
++    });
++
+     describe('keyDown behavior', () => {
+         it('ESC should blur the input', async () => {
+             jest.useFakeTimers();
+diff --git a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx
+index dfd73c418350..f9d51a06e137 100644
+--- a/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx
++++ b/webapp/channels/src/components/advanced_text_editor/advanced_text_editor.tsx
+@@ -1010,6 +1010,30 @@ const AdvancedTextEditor = ({
+                     )}
+                 </div>
+             </div>
++            {rootId && channel && !isInEditMode && !isDisabled && (
++                <label className='AdvancedTextEditor__broadcast'>
++                    <input
++                        type='checkbox'
++                        checked={draft.props?.broadcast_to_channel === true}
++                        onChange={(event) => handleDraftChange({
++                            ...draft,
++                            props: {...draft.props, broadcast_to_channel: event.target.checked},
++                        })}
++                    />
++                    {channelType === Constants.DM_CHANNEL || channelType === Constants.GM_CHANNEL ? (
++                        <FormattedMessage
++                            id='threading.broadcast.direct'
++                            defaultMessage='Also send as a direct message'
++                        />
++                    ) : (
++                        <FormattedMessage
++                            id='threading.broadcast.channel'
++                            defaultMessage='Also send to ~{channel}'
++                            values={{channel: channel.name}}
++                        />
++                    )}
++                </label>
++            )}
+             {isInEditMode && containsAtMentionsInMessage && (
+                 <MessageWithMentionsFooter/>
+             )}
+diff --git a/webapp/channels/src/components/post/post_component.test.tsx b/webapp/channels/src/components/post/post_component.test.tsx
+index ed00d46a315e..630dfabe0ada 100644
+--- a/webapp/channels/src/components/post/post_component.test.tsx
++++ b/webapp/channels/src/components/post/post_component.test.tsx
+@@ -78,6 +78,34 @@ describe('PostComponent', () => {
+         isChannelAutotranslated: false,
+     };
+ 
++    it('opens the original thread from the channel copy above the reply text', async () => {
++        const root = TestHelper.getPostMock({id: 'root', channel_id: channel.id, message: 'Release plan', type: ''});
++        const post = TestHelper.getPostMock({id: 'copy', channel_id: channel.id, message: 'Ready', type: '', props: {broadcast_root_id: root.id}});
++        const {store} = renderWithContext(
++            <PostComponent
++                {...baseProps}
++                post={post}
++            />,
++            {entities: {posts: {posts: {root, copy: post}}, channels: {channels: {[channel.id]: channel}}}},
++        );
++
++        const link = screen.getByRole('link', {name: 'Replied to a thread: Release plan'});
++        expect(link).toHaveAttribute('href', expect.stringContaining('/_redirect/pl/root'));
++        await userEvent.click(link);
++        expect(store.getState().views.rhs.selectedPostId).toBe(root.id);
++    });
++
++    it('keeps the thread link when the root is outside the loaded posts', () => {
++        const post = TestHelper.getPostMock({channel_id: channel.id, type: '', props: {broadcast_root_id: 'root'}});
++        renderWithContext(
++            <PostComponent
++                {...baseProps}
++                post={post}
++            />,
++        );
++        expect(screen.getByRole('link', {name: 'Replied to a thread'})).toHaveAttribute('href', expect.stringContaining('/_redirect/pl/root'));
++    });
++
+     describe('reactions', () => {
+         const baseState: DeepPartial<GlobalState> = {
+             entities: {
+diff --git a/webapp/channels/src/components/post/post_component.tsx b/webapp/channels/src/components/post/post_component.tsx
+index 53a4c5cd0b2e..5eabe585aa53 100644
+--- a/webapp/channels/src/components/post/post_component.tsx
++++ b/webapp/channels/src/components/post/post_component.tsx
+@@ -39,8 +39,9 @@ import PostMessageContainer from 'components/post_view/post_message_view';
+ import PostPreHeader from 'components/post_view/post_pre_header';
+ import PostTime from 'components/post_view/post_time';
+ import ReactionList from 'components/post_view/reaction_list';
+-import PostReadReceipt from 'components/read_receipts/post_read_receipt';
+ import RedactedFilesPlaceholder from 'components/post_view/redacted_files_placeholder';
++import PostReadReceipt from 'components/read_receipts/post_read_receipt';
++import ThreadBroadcastLink from 'components/threading/channel_threads/thread_broadcast_link';
+ import ThreadFooter from 'components/threading/channel_threads/thread_footer';
+ import type {Props as TimestampProps} from 'components/timestamp/timestamp';
+ import InfoSmallIcon from 'components/widgets/icons/info_small_icon';
+@@ -915,6 +916,9 @@ function PostComponent(props: Props) {
+                             id={isRHS ? undefined : `${post.id}_message`}
+                             data-testid='post-body'
+                         >
++                            {typeof post.props?.broadcast_root_id === 'string' && post.state !== Posts.POST_DELETED && (
++                                <ThreadBroadcastLink rootId={post.props.broadcast_root_id}/>
++                            )}
+                             {post.failed && <FailedPostOptions post={post}/>}
+                             <AutoHeightSwitcher
+                                 showSlot={slotBasedOnEditOrMessageView}
+diff --git a/webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.scss b/webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.scss
+new file mode 100644
+index 000000000000..d94311171a8c
+--- /dev/null
++++ b/webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.scss
+@@ -0,0 +1,11 @@
++.ThreadBroadcastLink {
++    display: block;
++    overflow: hidden;
++    width: fit-content;
++    max-width: 100%;
++    margin-bottom: 2px;
++    font-size: 12px;
++    line-height: 18px;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++}
+diff --git a/webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.tsx b/webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.tsx
+new file mode 100644
+index 000000000000..c8f8c6698c6e
+--- /dev/null
++++ b/webapp/channels/src/components/threading/channel_threads/thread_broadcast_link.tsx
+@@ -0,0 +1,51 @@
++// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
++// See LICENSE.txt for license information.
++
++import truncate from 'lodash/truncate';
++import React from 'react';
++import {FormattedMessage} from 'react-intl';
++import {useDispatch, useSelector} from 'react-redux';
++
++import {getPost} from 'mattermost-redux/selectors/entities/posts';
++
++import {selectPostById} from 'actions/views/rhs';
++
++import {getSiteURL} from 'utils/url';
++
++import type {GlobalState} from 'types/store';
++
++import './thread_broadcast_link.scss';
++
++export default function ThreadBroadcastLink({rootId}: {rootId: string}) {
++    const dispatch = useDispatch();
++    const root = useSelector((state: GlobalState) => getPost(state, rootId));
++
++    const openThread = (event: React.MouseEvent) => {
++        event.stopPropagation();
++        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
++            event.preventDefault();
++            dispatch(selectPostById(rootId));
++        }
++    };
++
++    return (
++        <a
++            className='ThreadBroadcastLink'
++            href={`${getSiteURL()}/_redirect/pl/${rootId}`}
++            onClick={openThread}
++        >
++            {root?.message && !root.delete_at ? (
++                <FormattedMessage
++                    id='threading.broadcast.preview'
++                    defaultMessage='Replied to a thread: {message}'
++                    values={{message: truncate(root.message, {length: 100, omission: '…'})}}
++                />
++            ) : (
++                <FormattedMessage
++                    id='threading.broadcast.link'
++                    defaultMessage='Replied to a thread'
++                />
++            )}
++        </a>
++    );
++}
+diff --git a/webapp/channels/src/i18n/en.json b/webapp/channels/src/i18n/en.json
+index d1ef45444912..12eb4b7ce860 100644
+--- a/webapp/channels/src/i18n/en.json
++++ b/webapp/channels/src/i18n/en.json
+@@ -31791,6 +31791,22 @@
+     "defaultMessage": "Thread - {channelName} - {serverName}",
+     "description": "Browser window title for a thread popped out into its own window from a direct or group message; {channelName} is the DM/GM name and {serverName} is the Mattermost site name. Hyphens are separators."
+   },
++  "threading.broadcast.channel": {
++    "defaultMessage": "Also send to ~{channel}",
++    "description": "Checkbox in the thread reply composer. {channel} is the channel name."
++  },
++  "threading.broadcast.direct": {
++    "defaultMessage": "Also send as a direct message",
++    "description": "Checkbox for sharing a thread reply in the main direct or group conversation."
++  },
++  "threading.broadcast.link": {
++    "defaultMessage": "Replied to a thread",
++    "description": "Link above a channel copy of a reply when the original message is unavailable."
++  },
++  "threading.broadcast.preview": {
++    "defaultMessage": "Replied to a thread: {message}",
++    "description": "Link above a channel copy of a reply. {message} is the original thread message."
++  },
+   "threading.filters.unreads": {
+     "defaultMessage": "Unreads",
+     "description": "Tab label in the Threads list header that filters to unread threads only; compact space."

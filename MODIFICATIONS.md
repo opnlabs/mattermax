@@ -557,3 +557,59 @@ posting with a personal access token, OAuth apps and plugins are still
 stripped, and `EnablePostUsernameOverride` / `EnablePostIconOverride` still
 decide whether the overrides are shown. The upstream test that expected a bot's
 overrides to be stripped now expects them to be kept.
+
+### enable-finished-features.patch
+
+2026-12-21. Three finished upstream features that ship turned off behind
+feature flags now default to on in `server/public/model/feature_flags.go`:
+`WysiwygEditor` (each user can pick "Rich text editing (Beta)" under Settings >
+Advanced; Markdown stays the default), `RecurringScheduledPosts` (a scheduled
+message can repeat weekly) and `EnableShiftEscapeToMarkAllRead` (Shift+Esc marks
+every channel in the team as read). The code behind them is upstream's and
+unchanged. Each can still be turned off with its `MM_FEATUREFLAGS_*`
+environment variable. The flag defaults test now expects them on.
+
+### unlock-channel-bookmarks.patch
+
+2026-12-21. Channel bookmarks (the bar of links and files under the channel
+header) work without a license. The five `License() == nil` checks in
+`server/channels/api4/channel_bookmark.go` are removed,
+`getIsChannelBookmarksEnabled` in
+`webapp/channels/src/components/channel_bookmarks/utils.ts` no longer checks the
+license, and the bookmark permissions show in the System Console permission
+schemes (`permissions_tree.tsx`). Channel permissions, guest and archived
+channel restrictions, file access policies and the protection of bookmarks
+managed by integrations are unchanged. There is no setting: bookmarks are on,
+as on a licensed server. Tests that expected the license error now expect the
+feature to work.
+
+### unlock-burn-on-read.patch
+
+2026-12-21. Burn-on-read messages (hidden until the recipient opens them, then
+deleted after a set time) work without a license. The Enterprise Advanced
+check in `FillInPostProps` (`server/channels/app/post.go`), the license check
+in `isBurnOnReadEnabled` (`webapp/channels/src/selectors/burn_on_read.ts`) and
+the upsell wrapper around the Posts > Burn-on-Read section of the System
+Console are removed, with the upsell strings. `ServiceSettings.EnableBurnOnRead`
+now defaults to false (upstream: true), so nothing changes on upgrade until an
+admin turns it on; self-deleting messages can conflict with retention rules.
+The `BurnOnRead` feature flag, the duration settings and the existing channel,
+bot and permission restrictions still apply. The expiry job already
+ran without a license. The Playwright specs no longer skip on an unlicensed
+server.
+
+### thread-reply-broadcast.patch
+
+2026-12-21. A thread reply can also be sent to its channel, as in Slack. The
+reply box in the thread view has an "Also send to ~channel" checkbox ("Also
+send as a direct message" in DMs and group messages). When it is ticked the
+client sends `broadcast_to_channel`, and the server saves the reply and a copy
+in the channel as a root post in one transaction
+(`server/channels/app/thread_reply_broadcast.go`, `SaveMultiple` in
+`post_store.go`). The pair is linked in `Post.Props` (`broadcast_copy_id`,
+`broadcast_reply_id`, `broadcast_root_id`); clients cannot set these. The copy
+is a silent post, so mentions notify once, and slowmode counts the pair once.
+Editing or deleting either post changes the other, and deleting a thread's
+root deletes the channel copies of its replies. The web app shows "Replied to
+a thread" above the copy, linking to the thread; stock mobile apps show the
+copy as a normal message. No migration and no setting.
